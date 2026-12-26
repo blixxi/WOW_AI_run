@@ -1,7 +1,7 @@
 ## Interface: 110105, 110100, 110007
 ## Title: AITodo
 ## Notes: Clean AI-assisted To-Do tracker for Fresh-Account ATT runs
-## Author: bjoer
+## Author: Devel aka Bjoern
 ## Version: 0.1.0
 ## SavedVariables: AITodoDB
 ## AddonCompartmentFunc: AITodo_OnAddonCompartmentClick
