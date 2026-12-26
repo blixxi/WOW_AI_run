@@ -14,6 +14,7 @@ Ein schlankes, modernes World of Warcraft (Retail) Addon, mit dem du dir von ein
   - Items in Tasche/Bank (`[I:ItemID]`)
   - Manuelle Aufgaben ohne ID (Klick zum Abhaken)
 - **Cleanes UI**: Dunkles, aufgeräumtes Fenster mit Fortschrittszähler (`3/10`), Filter für erledigte Aufgaben (`Offen`), Positionssperre (`L`/`U`), Einklappen (`-`) und Mausrad-Scrollen
+- **TomTom & Wegpunkt-Navigation (`Nav` / Shift-Klick)**: Setzt per Klick auf `Nav` (nächstes offenes Ziel) oder `Shift+Linksklick` auf eine Zeile einen TomTom-Pfeil (mit Blizzard-Kartenpin-Fallback). Unterstützt `[WP:MapID:X:Y]` / `@MapID,X,Y` sowie aktives Quest-Tracking.
 - **AI-Export (`Exp`)**: Aktuellen Fortschritt mit einem Klick zurück an die AI kopieren
 
 ## Installation
@@ -28,6 +29,8 @@ Kopiere den Ordner `AITodo` nach:
 - `/todo import` – Import-Fenster öffnen
 - `/todo export` – Export-Fenster öffnen
 - `/todo clear` – Alle Aufgaben löschen
+- `/todo nav` – Wegpunkt zum nächsten offenen Ziel setzen
+- `/todo lang auto|de|en` – Sprache umschalten
 - `/todo reset` – Fensterposition zurücksetzen
 
 ## AI-Prompt-Vorlage
@@ -44,7 +47,7 @@ Formatiere jede Zeile exakt so für mein AITodo-Addon (keine Erklärungen außer
 - [TM:ItemID] Transmog-Name | Quelle
 - [I:ItemID] Item-Name | Quelle
 - Manuelle Aufgabe ohne ID | Optionaler Hinweis
-Optional kannst du Gruppen mit "# Überschrift" trennen.
+Optional kannst du Wegpunkte als [WP:MapID:X:Y] (oder @MapID,X,Y) angeben und Gruppen mit "# Überschrift" trennen.
 ```
 
 ## Projektstruktur

@@ -17,7 +17,7 @@ local DEFAULT_SETTINGS = {
     hideCompleted = false,
     shown = true,
     locale = "auto",
-    width = 330,
+    width = 345,
     height = 360,
     point = nil,
 }
@@ -196,12 +196,26 @@ function ns.ParseTasks(rawText)
                     if note == "" then note = nil end
                 end
 
+                local wp = nil
+                local wpMap, wpX, wpY = title:match("%[[wW][pP]:(%d+)[:,]([%d%.]+)[:,]([%d%.]+)%]")
+                if wpMap then
+                    wp = { mapID = tonumber(wpMap), x = tonumber(wpX), y = tonumber(wpY) }
+                    title = Trim(title:gsub("%[[wW][pP]:%d+[:,][%d%.]+[:,][%d%.]+%]", "", 1))
+                else
+                    local atMap, atX, atY = title:match("@(%d+)[:,]([%d%.]+)[:,]([%d%.]+)")
+                    if atMap then
+                        wp = { mapID = tonumber(atMap), x = tonumber(atX), y = tonumber(atY) }
+                        title = Trim(title:gsub("@%d+[:,][%d%.]+[:,][%d%.]+", "", 1))
+                    end
+                end
+
                 if title ~= "" then
                     local task = {
                         type = taskType,
                         refId = refId,
                         title = title,
                         note = note,
+                        wp = wp,
                         manualDone = preChecked,
                         autoDone = false,
                     }
@@ -255,8 +269,12 @@ function ns.ExportTasks()
             if task.type ~= "MANUAL" and task.refId then
                 tag = string.format("[%s:%d] ", task.type, task.refId)
             end
+            local wpTag = ""
+            if task.wp and task.wp.mapID and task.wp.x and task.wp.y then
+                wpTag = string.format("[WP:%d:%.1f:%.1f] ", task.wp.mapID, task.wp.x, task.wp.y)
+            end
             local notePart = task.note and (" | " .. task.note) or ""
-            table.insert(lines, string.format("- %s %s%s%s", mark, tag, task.title, notePart))
+            table.insert(lines, string.format("- %s %s%s%s%s", mark, tag, wpTag, task.title, notePart))
         end
     end
 
@@ -292,6 +310,78 @@ function ns.ClearTasks()
     if ns.RefreshUI then
         ns.RefreshUI()
     end
+end
+
+local activeTomTomUid = nil
+
+local function ClearPreviousTomTom()
+    if activeTomTomUid and TomTom and TomTom.RemoveWaypoint then
+        pcall(TomTom.RemoveWaypoint, TomTom, activeTomTomUid)
+        activeTomTomUid = nil
+    end
+end
+
+local function SetTomTomOrPin(mapID, normX, normY, title)
+    if TomTom and TomTom.AddWaypoint then
+        ClearPreviousTomTom()
+        activeTomTomUid = TomTom:AddWaypoint(mapID, normX, normY, {
+            title = title,
+            persistent = false,
+            minimap = true,
+            world = true,
+            crazy = true,
+        })
+        print(string.format(ns.L.MSG_WP_TOMTOM, title))
+        return true
+    elseif C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+        C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(mapID, normX, normY))
+        if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+            C_SuperTrack.SetSuperTrackedUserWaypoint(true)
+        end
+        print(string.format(ns.L.MSG_WP_PIN, title))
+        return true
+    end
+    return false
+end
+
+function ns.SetTaskWaypoint(index)
+    local task = AITodoDB.tasks and AITodoDB.tasks[index]
+    if not task or task.type == "HEADER" then return false end
+
+    if task.wp and task.wp.mapID and task.wp.x and task.wp.y then
+        return SetTomTomOrPin(task.wp.mapID, task.wp.x / 100, task.wp.y / 100, task.title)
+    elseif task.type == "Q" and task.refId then
+        if C_QuestLog and C_QuestLog.GetNextWaypoint then
+            local mapID, x, y = C_QuestLog.GetNextWaypoint(task.refId)
+            if mapID and x and y then
+                if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
+                    C_SuperTrack.SetSuperTrackedQuestID(task.refId)
+                end
+                return SetTomTomOrPin(mapID, x, y, task.title)
+            end
+        end
+        if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
+            C_SuperTrack.SetSuperTrackedQuestID(task.refId)
+            print(string.format(ns.L.MSG_WP_QUEST, task.title))
+            return true
+        end
+    end
+
+    print(ns.L.MSG_WP_NONE)
+    return false
+end
+
+function ns.SetNextWaypoint()
+    if not AITodoDB or not AITodoDB.tasks then return false end
+    for i, task in ipairs(AITodoDB.tasks) do
+        if task.type ~= "HEADER" and not ns.IsTaskDone(task) then
+            if task.wp or (task.type == "Q" and task.refId) then
+                return ns.SetTaskWaypoint(i)
+            end
+        end
+    end
+    print(ns.L.MSG_WP_NO_NEXT)
+    return false
 end
 
 -- Event handling with debounce for rapid updates
@@ -352,6 +442,8 @@ SlashCmdList["AITODO"] = function(msg)
         print(ns.L.MSG_CLEARED)
     elseif cmd == "reset" then
         if ns.ResetPosition then ns.ResetPosition() end
+    elseif cmd == "nav" then
+        ns.SetNextWaypoint()
     elseif cmd:sub(1, 4) == "lang" then
         local arg = Trim(cmd:sub(5))
         if arg == "auto" or arg == "de" or arg == "en" then

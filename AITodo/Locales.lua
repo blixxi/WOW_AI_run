@@ -17,7 +17,12 @@ local LOCALES = {
         STATUS_DONE_AUTO = "|cff4ade80Completed (Auto)|r",
         STATUS_DONE_MANUAL = "|cff4ade80Completed (Manual)|r",
         TOOLTIP_CONTROLS = "Left-click: Toggle  |  Right-click: Remove",
+        TOOLTIP_CONTROLS_WP = "Left-click: Toggle  |  Shift-click: Waypoint  |  Right-click: Remove",
+        TOOLTIP_WP_LABEL = "Waypoint:",
+        TOOLTIP_WP_VALUE = "Map %d (%.1f, %.1f)",
 
+        BTN_NAV = "Nav",
+        BTN_NAV_TIP = "Set waypoint to next open task",
         BTN_HIDE_TIP = "Hide (/todo)",
         BTN_COLLAPSE_TIP = "Collapse / Expand",
         BTN_LOCK_TIP = "Lock / Unlock position",
@@ -46,6 +51,11 @@ local LOCALES = {
         MSG_CLEARED = "|cff55ccffAITodo:|r Task list cleared.",
         MSG_LANG_SET = "|cff55ccffAITodo:|r Language set to %s.",
         MSG_LANG_USAGE = "|cff55ccffAITodo:|r Usage: /todo lang auto|de|en",
+        MSG_WP_TOMTOM = "|cff55ccffAITodo:|r TomTom waypoint set -> %s",
+        MSG_WP_PIN = "|cff55ccffAITodo:|r Map pin set -> %s",
+        MSG_WP_QUEST = "|cff55ccffAITodo:|r Quest tracked -> %s",
+        MSG_WP_NONE = "|cff55ccffAITodo:|r No waypoint/coordinates for this task.",
+        MSG_WP_NO_NEXT = "|cff55ccffAITodo:|r No open task with waypoint found.",
     },
 
     deDE = {
@@ -64,7 +74,12 @@ local LOCALES = {
         STATUS_DONE_AUTO = "|cff4ade80Erledigt (Auto)|r",
         STATUS_DONE_MANUAL = "|cff4ade80Erledigt (Manuell)|r",
         TOOLTIP_CONTROLS = "Linksklick: Abhaken  |  Rechtsklick: Entfernen",
+        TOOLTIP_CONTROLS_WP = "Linksklick: Abhaken  |  Shift-Klick: Wegpunkt  |  Rechtsklick: Entfernen",
+        TOOLTIP_WP_LABEL = "Wegpunkt:",
+        TOOLTIP_WP_VALUE = "Karte %d (%.1f, %.1f)",
 
+        BTN_NAV = "Nav",
+        BTN_NAV_TIP = "Wegpunkt zur nächsten offenen Aufgabe setzen",
         BTN_HIDE_TIP = "Ausblenden (/todo)",
         BTN_COLLAPSE_TIP = "Einklappen / Ausklappen",
         BTN_LOCK_TIP = "Position sperren / entsperren",
@@ -93,6 +108,11 @@ local LOCALES = {
         MSG_CLEARED = "|cff55ccffAITodo:|r Aufgabenliste geleert.",
         MSG_LANG_SET = "|cff55ccffAITodo:|r Sprache auf %s gestellt.",
         MSG_LANG_USAGE = "|cff55ccffAITodo:|r Nutzung: /todo lang auto|de|en",
+        MSG_WP_TOMTOM = "|cff55ccffAITodo:|r TomTom-Wegpunkt gesetzt -> %s",
+        MSG_WP_PIN = "|cff55ccffAITodo:|r Karten-Pin gesetzt -> %s",
+        MSG_WP_QUEST = "|cff55ccffAITodo:|r Quest verfolgt -> %s",
+        MSG_WP_NONE = "|cff55ccffAITodo:|r Keine Koordinaten für diese Aufgabe vorhanden.",
+        MSG_WP_NO_NEXT = "|cff55ccffAITodo:|r Keine offene Aufgabe mit Wegpunkt gefunden.",
     },
 }
 

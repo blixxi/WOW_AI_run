@@ -34,6 +34,7 @@ local collapseBtn
 local closeBtn
 local exportBtn
 local importBtn
+local navBtn
 local modalFrame
 
 local rowPool = {}
@@ -173,7 +174,13 @@ local function AcquireRow(index)
             statusStr = ns.L.STATUS_DONE_MANUAL
         end
         GameTooltip:AddDoubleLine(ns.L.STATUS_LABEL, statusStr, 0.6, 0.6, 0.65, 1, 1, 1)
-        GameTooltip:AddLine(ns.L.TOOLTIP_CONTROLS, 0.45, 0.48, 0.54)
+
+        if self.task.wp then
+            GameTooltip:AddDoubleLine(ns.L.TOOLTIP_WP_LABEL, string.format(ns.L.TOOLTIP_WP_VALUE, self.task.wp.mapID, self.task.wp.x, self.task.wp.y), 0.6, 0.6, 0.65, 0.33, 0.80, 1.0)
+        end
+
+        local controlsTip = (self.task.wp or self.task.type == "Q") and ns.L.TOOLTIP_CONTROLS_WP or ns.L.TOOLTIP_CONTROLS
+        GameTooltip:AddLine(controlsTip, 0.45, 0.48, 0.54)
         GameTooltip:Show()
     end)
 
@@ -185,7 +192,11 @@ local function AcquireRow(index)
     row:SetScript("OnClick", function(self, button)
         if not self.taskIndex or not self.task or self.task.type == "HEADER" then return end
         if button == "LeftButton" then
-            ns.ToggleTask(self.taskIndex)
+            if IsShiftKeyDown() then
+                ns.SetTaskWaypoint(self.taskIndex)
+            else
+                ns.ToggleTask(self.taskIndex)
+            end
         elseif button == "RightButton" then
             ns.RemoveTask(self.taskIndex)
         end
@@ -429,6 +440,7 @@ end
 function ns.ApplyUILocale()
     if filterBtn then filterBtn.label:SetText(ns.L.BTN_FILTER) end
     if exportBtn then exportBtn.label:SetText(ns.L.BTN_EXPORT) end
+    if navBtn then navBtn.label:SetText(ns.L.BTN_NAV) end
 end
 
 function ns.ToggleMainFrame()
@@ -528,6 +540,11 @@ function ns.InitUI()
         ns.ShowModal("IMPORT")
     end)
     importBtn:SetPoint("RIGHT", exportBtn, "LEFT", -3, 0)
+
+    navBtn = CreateCleanButton(headerFrame, ns.L.BTN_NAV, 30, 18, function() return ns.L.BTN_NAV_TIP end, function()
+        ns.SetNextWaypoint()
+    end)
+    navBtn:SetPoint("RIGHT", importBtn, "LEFT", -3, 0)
 
     -- Scrollable task list (clean mousewheel scroll without heavy scrollbar)
     scrollFrame = CreateFrame("ScrollFrame", nil, mainFrame)
