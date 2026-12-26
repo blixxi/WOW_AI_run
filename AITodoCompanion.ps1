@@ -16,6 +16,7 @@ function Load-Config {
     $cfg = [ordered]@{
         WowRetailPath = ""
         SelectedAccount = ""
+        SelectedRegion = "US"
         ApiKey = ""
         Model = "gemini-flash-latest"
     }
@@ -24,6 +25,7 @@ function Load-Config {
             $json = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($json.WowRetailPath) { $cfg.WowRetailPath = $json.WowRetailPath }
             if ($json.SelectedAccount) { $cfg.SelectedAccount = $json.SelectedAccount }
+            if ($json.SelectedRegion) { $cfg.SelectedRegion = $json.SelectedRegion }
             if ($json.ApiKey) { $cfg.ApiKey = $json.ApiKey }
             if ($json.Model) { $cfg.Model = $json.Model }
         } catch {}
@@ -120,7 +122,7 @@ function Parse-ATTZoneCategory($raw, $keyName) {
     return $null
 }
 
-function Parse-AITodoLua($filePath) {
+function Parse-AITodoLua($filePath, $regionFilter = "Alle") {
     $result = @{
         Chars       = @()
         Tasks       = @()
@@ -145,6 +147,7 @@ function Parse-AITodoLua($filePath) {
             $body, $endIdx = Get-LuaBracedBlock $charsBlock $openIdx
             $pos = $endIdx + 1
 
+            $region = if ($body -match '\["region"\]\s*=\s*"([^"]*)"') { $Matches[1] } elseif ($key -match '^([A-Z]{2}):') { $Matches[1] } else { "" }
             $name = if ($body -match '\["name"\]\s*=\s*"([^"]*)"') { $Matches[1] } else { $key }
             $realm = if ($body -match '\["realm"\]\s*=\s*"([^"]*)"') { $Matches[1] } else { "" }
             $class = if ($body -match '\["class"\]\s*=\s*"([^"]*)"') { $Matches[1] } else { "" }
@@ -163,6 +166,7 @@ function Parse-AITodoLua($filePath) {
 
             $result.Chars += [PSCustomObject]@{
                 Key         = $key
+                Region      = $region
                 Name        = $name
                 Realm       = $realm
                 Class       = $class
@@ -176,8 +180,17 @@ function Parse-AITodoLua($filePath) {
         }
     }
 
-    # Parse tasks block using brace counting
-    $tasksBlock = Get-LuaKeyTableBody $raw "tasks"
+    # Parse tasks block (prefer tasksByRegion[regionFilter], fallback to legacy tasks)
+    $tasksBlock = ""
+    if ($regionFilter -and $regionFilter -ne "Alle") {
+        $byReg = Get-LuaKeyTableBody $raw "tasksByRegion"
+        if ($byReg) {
+            $tasksBlock = Get-LuaKeyTableBody $byReg $regionFilter
+        }
+    }
+    if (-not $tasksBlock) {
+        $tasksBlock = Get-LuaKeyTableBody $raw "tasks"
+    }
     if ($tasksBlock) {
         $pos = 0
         while ($pos -lt $tasksBlock.Length) {
@@ -205,13 +218,19 @@ function Parse-AITodoLua($filePath) {
         }
     }
 
-    $result.ZoneDrops = Parse-ATTZoneCategory $raw "zoneDrops"
-    $result.ZoneVendors = Parse-ATTZoneCategory $raw "zoneVendors"
+    if ($regionFilter -and $regionFilter -ne "Alle") {
+        $zdByReg = Get-LuaKeyTableBody $raw "zoneDropsByRegion"
+        if ($zdByReg) { $result.ZoneDrops = Parse-ATTZoneCategory $zdByReg $regionFilter }
+        $zvByReg = Get-LuaKeyTableBody $raw "zoneVendorsByRegion"
+        if ($zvByReg) { $result.ZoneVendors = Parse-ATTZoneCategory $zvByReg $regionFilter }
+    }
+    if (-not $result.ZoneDrops) { $result.ZoneDrops = Parse-ATTZoneCategory $raw "zoneDrops" }
+    if (-not $result.ZoneVendors) { $result.ZoneVendors = Parse-ATTZoneCategory $raw "zoneVendors" }
 
     return $result
 }
 
-function Write-PendingImportToLua($filePath, $todoText, $charsState) {
+function Write-PendingImportToLua($filePath, $todoText, $charsState, $regionFilter = "Alle") {
     if (-not (Test-Path $filePath)) {
         throw "AITodo.lua nicht gefunden: $filePath"
     }
@@ -227,14 +246,29 @@ function Write-PendingImportToLua($filePath, $todoText, $charsState) {
         }
     }
 
-    # Write or replace pendingImport using Lua long bracket [=[ ... ]=]
+    # Write or replace pendingImport (per-region if specific region selected)
     if ($todoText -and $todoText.Trim() -ne "") {
         $safeText = $todoText.Replace("]=]", "] =]")
-        $pendingEntry = "`t[`"pendingImport`"] = [=[`n$safeText`n]=],"
-        if ($raw -match '\["pendingImport"\]\s*=\s*(\[=\[(?s).*?\]=\]|"[^"]*"),?') {
-            $raw = [regex]::Replace($raw, '\t?\["pendingImport"\]\s*=\s*(\[=\[(?s).*?\]=\]|"[^"]*"),?', $pendingEntry, 1)
+        if ($regionFilter -and $regionFilter -ne "Alle") {
+            $entry = "`t[`"$regionFilter`"] = [=[`n$safeText`n]=],"
+            if ($raw -match '\["pendingImportByRegion"\]\s*=\s*\{') {
+                $pendingEntry = "`t`t[`"$regionFilter`"] = [=[`n$safeText`n]=],"
+                if ($raw -match '(\["pendingImportByRegion"\]\s*=\s*\{(?s).*?)\["' + [regex]::Escape($regionFilter) + '"\]\s*=\s*(\[=\[(?s).*?\]=\]|"[^"]*"),?') {
+                    $raw = [regex]::Replace($raw, '(\["pendingImportByRegion"\]\s*=\s*\{(?s).*?)\["' + [regex]::Escape($regionFilter) + '"\]\s*=\s*(\[=\[(?s).*?\]=\]|"[^"]*"),?', "`$1$pendingEntry", 1)
+                } else {
+                    $raw = [regex]::Replace($raw, '(\["pendingImportByRegion"\]\s*=\s*\{)', "`$1`n$pendingEntry", 1)
+                }
+            } else {
+                $block = "`t[`"pendingImportByRegion`"] = {`n`t`t[`"$regionFilter`"] = [=[`n$safeText`n]=],`n`t},"
+                $raw = [regex]::Replace($raw, '(AITodoDB\s*=\s*\{)', "`$1`n$block", 1)
+            }
         } else {
-            $raw = [regex]::Replace($raw, '(AITodoDB\s*=\s*\{)', "`$1`n$pendingEntry", 1)
+            $pendingEntry = "`t[`"pendingImport`"] = [=[`n$safeText`n]=],"
+            if ($raw -match '\["pendingImport"\]\s*=\s*(\[=\[(?s).*?\]=\]|"[^"]*"),?') {
+                $raw = [regex]::Replace($raw, '\t?\["pendingImport"\]\s*=\s*(\[=\[(?s).*?\]=\]|"[^"]*"),?', $pendingEntry, 1)
+            } else {
+                $raw = [regex]::Replace($raw, '(AITodoDB\s*=\s*\{)', "`$1`n$pendingEntry", 1)
+            }
         }
     }
 
@@ -426,18 +460,29 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="170"/>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="72"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Grid.Column="0" Text="WoW _retail_:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,8,0"/>
                     <TextBox x:Name="TxtWowPath" Grid.Column="1" Style="{StaticResource InputBoxStyle}" VerticalAlignment="Center"/>
-                    <Button x:Name="BtnBrowse" Grid.Column="2" Content="..." Style="{StaticResource BtnSecondary}" Margin="6,0,14,0" Width="34"/>
+                    <Button x:Name="BtnBrowse" Grid.Column="2" Content="..." Style="{StaticResource BtnSecondary}" Margin="6,0,12,0" Width="34"/>
 
-                    <TextBlock Grid.Column="3" Text="Account:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,8,0"/>
+                    <TextBlock Grid.Column="3" Text="Account:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
                     <ComboBox x:Name="CmbAccount" Grid.Column="4" VerticalAlignment="Center" Height="28"
                               Background="#0B0E14" Foreground="#0F1218" BorderBrush="#2B3547"/>
-                    <Button x:Name="BtnReloadLua" Grid.Column="5" Content="R" ToolTip="SavedVariables neu laden"
+
+                    <TextBlock Grid.Column="5" Text="Region:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="10,0,6,0"/>
+                    <ComboBox x:Name="CmbRegion" Grid.Column="6" VerticalAlignment="Center" Height="28"
+                              Background="#0B0E14" Foreground="#0F1218" BorderBrush="#2B3547">
+                        <ComboBoxItem Content="US" IsSelected="True"/>
+                        <ComboBoxItem Content="EU"/>
+                        <ComboBoxItem Content="Alle"/>
+                    </ComboBox>
+
+                    <Button x:Name="BtnReloadLua" Grid.Column="7" Content="R" ToolTip="SavedVariables neu laden"
                             Style="{StaticResource BtnSecondary}" Margin="6,0,0,0" Width="34"/>
                 </Grid>
             </Grid>
@@ -591,6 +636,7 @@ $TxtWowPath      = $window.FindName("TxtWowPath")
 $TxtAttStatus    = $window.FindName("TxtAttStatus")
 $BtnBrowse       = $window.FindName("BtnBrowse")
 $CmbAccount      = $window.FindName("CmbAccount")
+$CmbRegion       = $window.FindName("CmbRegion")
 $BtnReloadLua    = $window.FindName("BtnReloadLua")
 $BtnGetApiKey    = $window.FindName("BtnGetApiKey")
 $PwdApiKey       = $window.FindName("PwdApiKey")
@@ -618,6 +664,9 @@ $TxtWowPath.Text = $script:Config.WowRetailPath
 if ($script:Config.ApiKey) { $PwdApiKey.Password = $script:Config.ApiKey }
 foreach ($item in $CmbModel.Items) {
     if ($item.Content -eq $script:Config.Model) { $CmbModel.SelectedItem = $item; break }
+}
+foreach ($item in $CmbRegion.Items) {
+    if ($item.Content -eq $script:Config.SelectedRegion) { $CmbRegion.SelectedItem = $item; break }
 }
 
 function Set-Status($msg, $isError = $false) {
@@ -711,23 +760,29 @@ function Load-AccountData {
         return
     }
 
-    $script:ParsedData = Parse-AITodoLua $luaPath
+    $regionFilter = if ($CmbRegion.SelectedItem) { [string]$CmbRegion.SelectedItem.Content } else { "Alle" }
+    $script:ParsedData = Parse-AITodoLua $luaPath $regionFilter
 
-    if ($script:ParsedData.Chars.Count -eq 0) {
+    $filteredChars = @($script:ParsedData.Chars | Where-Object {
+        $regionFilter -eq "Alle" -or $_.Region -eq $regionFilter
+    })
+
+    if ($filteredChars.Count -eq 0) {
         $tb = New-Object System.Windows.Controls.TextBlock
-        $tb.Text = "Noch keine Charaktere erfasst. Im Spiel einmal /reload ausfuehren."
+        $tb.Text = "Keine Charaktere fuer Region '$regionFilter' erfasst. Im Spiel einmal /reload ausfuehren."
         $tb.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#94A3B8")
         $tb.TextWrapping = "Wrap"
         $PanelChars.Children.Add($tb) | Out-Null
     } else {
-        foreach ($c in $script:ParsedData.Chars) {
+        foreach ($c in $filteredChars) {
             $cb = New-Object System.Windows.Controls.CheckBox
             $cb.IsChecked = $c.InRun
             $cb.Tag = $c
             $cb.Margin = "0,0,0,6"
             $cb.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#E2E8F0")
 
-            $label = "$($c.Name)-$($c.Realm)  (Lvl $($c.Level) $($c.Class))"
+            $regPrefix = if ($c.Region) { "[$($c.Region)] " } else { "" }
+            $label = "$regPrefix$($c.Name)-$($c.Realm)  (Lvl $($c.Level) $($c.Class))"
             if ($c.Zone) { $label += "`n  $($c.Zone)" }
             if ($c.Professions) { $label += " | $($c.Professions)" }
             $cb.Content = $label
@@ -775,6 +830,7 @@ function Get-SelectedRunChars {
 function Save-CurrentConfig {
     $script:Config.WowRetailPath = $TxtWowPath.Text
     $script:Config.SelectedAccount = if ($CmbAccount.SelectedItem) { [string]$CmbAccount.SelectedItem } else { "" }
+    $script:Config.SelectedRegion = if ($CmbRegion.SelectedItem) { [string]$CmbRegion.SelectedItem.Content } else { "US" }
     $script:Config.ApiKey = $PwdApiKey.Password
     $script:Config.Model = if ($CmbModel.SelectedItem) { [string]$CmbModel.SelectedItem.Content } else { "gemini-flash-latest" }
     Save-Config $script:Config
@@ -793,6 +849,11 @@ $BtnBrowse.Add_Click({
 })
 
 $CmbAccount.Add_SelectionChanged({
+    Load-AccountData
+    Save-CurrentConfig
+})
+
+$CmbRegion.Add_SelectionChanged({
     Load-AccountData
     Save-CurrentConfig
 })
@@ -835,7 +896,8 @@ $BtnWriteLua.Add_Click({
         if (-not $script:CurrentLuaPath) { throw "Kein Account ausgewaehlt." }
         Get-SelectedRunChars | Out-Null
         $allChars = @($script:CharCheckBoxes | ForEach-Object { $_.Tag })
-        Write-PendingImportToLua $script:CurrentLuaPath $TxtResult.Text $allChars
+        $regionFilter = if ($CmbRegion.SelectedItem) { [string]$CmbRegion.SelectedItem.Content } else { "Alle" }
+        Write-PendingImportToLua $script:CurrentLuaPath $TxtResult.Text $allChars $regionFilter
         Set-Status "Erfolgreich in AITodo.lua geschrieben! Beim naechsten Einloggen automatisch aktiv."
     } catch {
         Set-Status "Fehler beim Schreiben: $($_.Exception.Message)" $true

@@ -237,7 +237,7 @@ function ns.RefreshUI()
     if not mainFrame then return end
 
     local settings = AITodoDB.settings
-    local tasks = AITodoDB.tasks or {}
+    local tasks = ns.GetTasks()
     local doneCount, totalCount = ns.GetProgress()
 
     -- Progress text
@@ -397,8 +397,8 @@ function ns.RefreshUI()
         end
     end
 
-    RenderATTSection(AITodoDB.zoneDrops, ns.L.ZONE_DROPS_HEADER, "showZoneDrops")
-    RenderATTSection(AITodoDB.zoneVendors, ns.L.ZONE_VENDORS_HEADER, "showZoneVendors")
+    RenderATTSection(ns.GetZoneDrops(), ns.L.ZONE_DROPS_HEADER, "showZoneDrops")
+    RenderATTSection(ns.GetZoneVendors(), ns.L.ZONE_VENDORS_HEADER, "showZoneVendors")
 
     contentFrame:SetHeight(math.max(1, yOffset))
 

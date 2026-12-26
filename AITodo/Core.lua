@@ -29,21 +29,67 @@ local function Trim(str)
     return (str:gsub("^%s*(.-)%s*$", "%1"))
 end
 
+function ns.GetCurrentRegion()
+    if GetCurrentRegionName then
+        local r = GetCurrentRegionName()
+        if r and r ~= "" then return r end
+    end
+    local id = GetCurrentRegion and GetCurrentRegion()
+    local map = { [1] = "US", [2] = "KR", [3] = "EU", [4] = "TW", [5] = "CN" }
+    return map[id] or "US"
+end
+
+function ns.GetTasks()
+    if not AITodoDB or not AITodoDB.tasksByRegion then return {} end
+    local r = ns.GetCurrentRegion()
+    if type(AITodoDB.tasksByRegion[r]) ~= "table" then
+        AITodoDB.tasksByRegion[r] = {}
+    end
+    return AITodoDB.tasksByRegion[r]
+end
+
+function ns.GetZoneDrops()
+    if not AITodoDB or not AITodoDB.zoneDropsByRegion then return nil end
+    return AITodoDB.zoneDropsByRegion[ns.GetCurrentRegion()]
+end
+
+function ns.GetZoneVendors()
+    if not AITodoDB or not AITodoDB.zoneVendorsByRegion then return nil end
+    return AITodoDB.zoneVendorsByRegion[ns.GetCurrentRegion()]
+end
+
 local function EnsureDB()
     if type(AITodoDB) ~= "table" then
         AITodoDB = {}
     end
-    if type(AITodoDB.tasks) ~= "table" then
-        AITodoDB.tasks = {}
+    local region = ns.GetCurrentRegion()
+    if type(AITodoDB.tasksByRegion) ~= "table" then
+        AITodoDB.tasksByRegion = {}
+    end
+    if type(AITodoDB.tasks) == "table" and #AITodoDB.tasks > 0 and type(AITodoDB.tasksByRegion[region]) ~= "table" then
+        AITodoDB.tasksByRegion[region] = AITodoDB.tasks
+        AITodoDB.tasks = nil
+    end
+    if type(AITodoDB.tasksByRegion[region]) ~= "table" then
+        AITodoDB.tasksByRegion[region] = {}
     end
     if type(AITodoDB.chars) ~= "table" then
         AITodoDB.chars = {}
     end
-    if type(AITodoDB.zoneDrops) ~= "table" then
-        AITodoDB.zoneDrops = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
+    if type(AITodoDB.zoneDropsByRegion) ~= "table" then
+        AITodoDB.zoneDropsByRegion = {}
     end
-    if type(AITodoDB.zoneVendors) ~= "table" then
-        AITodoDB.zoneVendors = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
+    if type(AITodoDB.zoneDropsByRegion[region]) ~= "table" then
+        AITodoDB.zoneDropsByRegion[region] = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
+    end
+    if type(AITodoDB.zoneVendorsByRegion) ~= "table" then
+        AITodoDB.zoneVendorsByRegion = {}
+    end
+    if type(AITodoDB.zoneVendorsByRegion[region]) ~= "table" then
+        AITodoDB.zoneVendorsByRegion[region] = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
+    end
+    if type(AITodoDB.pendingImportByRegion) ~= "table" then
+        AITodoDB.pendingImportByRegion = {}
     end
     if type(AITodoDB.settings) ~= "table" then
         AITodoDB.settings = {}
@@ -124,9 +170,9 @@ function ns.IsTaskDone(task)
 end
 
 function ns.RefreshAutoStates()
-    if not AITodoDB or not AITodoDB.tasks then return false end
+    local tasks = ns.GetTasks()
     local changed = false
-    for _, task in ipairs(AITodoDB.tasks) do
+    for _, task in ipairs(tasks) do
         if task.type ~= "HEADER" and task.type ~= "MANUAL" then
             local newState = ns.CheckAutoCompletion(task)
             if task.autoDone ~= newState then
@@ -140,13 +186,11 @@ end
 
 function ns.GetProgress()
     local total, done = 0, 0
-    if AITodoDB and AITodoDB.tasks then
-        for _, task in ipairs(AITodoDB.tasks) do
-            if task.type ~= "HEADER" then
-                total = total + 1
-                if ns.IsTaskDone(task) then
-                    done = done + 1
-                end
+    for _, task in ipairs(ns.GetTasks()) do
+        if task.type ~= "HEADER" then
+            total = total + 1
+            if ns.IsTaskDone(task) then
+                done = done + 1
             end
         end
     end
@@ -247,12 +291,14 @@ function ns.ImportTasks(rawText, append)
         return 0
     end
 
+    local r = ns.GetCurrentRegion()
     if not append then
-        AITodoDB.tasks = {}
+        AITodoDB.tasksByRegion[r] = {}
     end
 
+    local tasks = ns.GetTasks()
     for _, task in ipairs(newTasks) do
-        table.insert(AITodoDB.tasks, task)
+        table.insert(tasks, task)
     end
 
     if ns.RefreshUI then
@@ -262,7 +308,8 @@ function ns.ImportTasks(rawText, append)
 end
 
 function ns.ExportTasks()
-    if not AITodoDB or not AITodoDB.tasks or #AITodoDB.tasks == 0 then
+    local tasks = ns.GetTasks()
+    if #tasks == 0 then
         return ns.L.EXPORT_EMPTY
     end
 
@@ -271,7 +318,7 @@ function ns.ExportTasks()
         string.format(ns.L.EXPORT_HEADER, doneCount, totalCount),
     }
 
-    for _, task in ipairs(AITodoDB.tasks) do
+    for _, task in ipairs(tasks) do
         if task.type == "HEADER" then
             table.insert(lines, "")
             table.insert(lines, "# " .. task.title)
@@ -302,14 +349,15 @@ function ns.ExportTasks()
         end
     end
 
-    AppendATTExport(AITodoDB.zoneDrops, ns.L.ZONE_DROPS_EXPORT)
-    AppendATTExport(AITodoDB.zoneVendors, ns.L.ZONE_VENDORS_EXPORT)
+    AppendATTExport(ns.GetZoneDrops(), ns.L.ZONE_DROPS_EXPORT)
+    AppendATTExport(ns.GetZoneVendors(), ns.L.ZONE_VENDORS_EXPORT)
 
     return table.concat(lines, "\n")
 end
 
 function ns.ToggleTask(index)
-    local task = AITodoDB.tasks and AITodoDB.tasks[index]
+    local tasks = ns.GetTasks()
+    local task = tasks[index]
     if not task or task.type == "HEADER" then return end
 
     if task.autoDone then
@@ -325,15 +373,16 @@ function ns.ToggleTask(index)
 end
 
 function ns.RemoveTask(index)
-    if not AITodoDB.tasks or not AITodoDB.tasks[index] then return end
-    table.remove(AITodoDB.tasks, index)
+    local tasks = ns.GetTasks()
+    if not tasks[index] then return end
+    table.remove(tasks, index)
     if ns.RefreshUI then
         ns.RefreshUI()
     end
 end
 
 function ns.ClearTasks()
-    AITodoDB.tasks = {}
+    AITodoDB.tasksByRegion[ns.GetCurrentRegion()] = {}
     if ns.RefreshUI then
         ns.RefreshUI()
     end
@@ -372,7 +421,7 @@ local function SetTomTomOrPin(mapID, normX, normY, title)
 end
 
 function ns.SetTaskWaypoint(index)
-    local task = AITodoDB.tasks and AITodoDB.tasks[index]
+    local task = ns.GetTasks()[index]
     if not task or task.type == "HEADER" then return false end
 
     if task.wp and task.wp.mapID and task.wp.x and task.wp.y then
@@ -399,8 +448,7 @@ function ns.SetTaskWaypoint(index)
 end
 
 function ns.SetNextWaypoint()
-    if not AITodoDB or not AITodoDB.tasks then return false end
-    for i, task in ipairs(AITodoDB.tasks) do
+    for i, task in ipairs(ns.GetTasks()) do
         if task.type ~= "HEADER" and not ns.IsTaskDone(task) then
             if task.wp or (task.type == "Q" and task.refId) then
                 return ns.SetTaskWaypoint(i)
@@ -414,7 +462,8 @@ end
 function ns.GetCurrentCharKey()
     local name = UnitName("player") or "Unknown"
     local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName()) or "Unknown"
-    return name .. "-" .. realm, name, realm
+    local region = ns.GetCurrentRegion()
+    return region .. ":" .. name .. "-" .. realm, name, realm, region
 end
 
 local function CollectProfessions()
@@ -434,7 +483,7 @@ end
 
 function ns.UpdateCurrentCharacter()
     if not AITodoDB or not AITodoDB.chars then return end
-    local charKey, name, realm = ns.GetCurrentCharKey()
+    local charKey, name, realm, region = ns.GetCurrentCharKey()
     local existing = AITodoDB.chars[charKey]
     local inRun = false
     if existing and existing.inRun ~= nil then
@@ -456,6 +505,7 @@ function ns.UpdateCurrentCharacter()
 
     AITodoDB.chars[charKey] = {
         key = charKey,
+        region = region,
         name = name,
         realm = realm,
         class = className or "",
@@ -550,9 +600,10 @@ end
 
 function ns.RefreshATTZoneDrops()
     if not AITodoDB then return end
+    local r = ns.GetCurrentRegion()
     if not AllTheThings or not AllTheThings.SearchForField or not AllTheThings.HeaderConstants then
-        AITodoDB.zoneDrops = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
-        AITodoDB.zoneVendors = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
+        AITodoDB.zoneDropsByRegion[r] = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
+        AITodoDB.zoneVendorsByRegion[r] = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
         return
     end
 
@@ -571,13 +622,13 @@ function ns.RefreshATTZoneDrops()
 
     local ok, mapGroups = pcall(AllTheThings.SearchForField, "mapID", mapID)
     if not ok or type(mapGroups) ~= "table" then
-        AITodoDB.zoneDrops = { mapID = mapID, zone = zoneName, total = 0, collected = 0, missing = {} }
-        AITodoDB.zoneVendors = { mapID = mapID, zone = zoneName, total = 0, collected = 0, missing = {} }
+        AITodoDB.zoneDropsByRegion[r] = { mapID = mapID, zone = zoneName, total = 0, collected = 0, missing = {} }
+        AITodoDB.zoneVendorsByRegion[r] = { mapID = mapID, zone = zoneName, total = 0, collected = 0, missing = {} }
         return
     end
 
-    AITodoDB.zoneDrops = ScanATTHeaderCategory(mapGroups, mapID, zoneName, AllTheThings.HeaderConstants.ZONE_DROPS)
-    AITodoDB.zoneVendors = ScanATTHeaderCategory(mapGroups, mapID, zoneName, AllTheThings.HeaderConstants.VENDORS)
+    AITodoDB.zoneDropsByRegion[r] = ScanATTHeaderCategory(mapGroups, mapID, zoneName, AllTheThings.HeaderConstants.ZONE_DROPS)
+    AITodoDB.zoneVendorsByRegion[r] = ScanATTHeaderCategory(mapGroups, mapID, zoneName, AllTheThings.HeaderConstants.VENDORS)
 end
 
 -- Event handling with debounce for rapid updates
@@ -627,7 +678,11 @@ eventFrame:SetScript("OnEvent", function(_, event)
         EnsureDB()
         ns.ApplyLocale(AITodoDB.settings.locale)
         ns.UpdateCurrentCharacter()
-        if type(AITodoDB.pendingImport) == "string" and AITodoDB.pendingImport ~= "" then
+        local region = ns.GetCurrentRegion()
+        if AITodoDB.pendingImportByRegion and type(AITodoDB.pendingImportByRegion[region]) == "string" and AITodoDB.pendingImportByRegion[region] ~= "" then
+            ns.ImportTasks(AITodoDB.pendingImportByRegion[region], false)
+            AITodoDB.pendingImportByRegion[region] = nil
+        elseif type(AITodoDB.pendingImport) == "string" and AITodoDB.pendingImport ~= "" then
             ns.ImportTasks(AITodoDB.pendingImport, false)
             AITodoDB.pendingImport = nil
         end
