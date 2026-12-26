@@ -759,6 +759,13 @@ SlashCmdList["AITODO"] = function(msg)
         else
             print(ns.L.MSG_LANG_USAGE)
         end
+    elseif cmd == "help" or cmd == "?" then
+        print(ns.L.HELP_HEADER)
+        if type(ns.L.HELP_LINES) == "table" then
+            for _, line in ipairs(ns.L.HELP_LINES) do
+                print(line)
+            end
+        end
     else
         if ns.ToggleMainFrame then ns.ToggleMainFrame() end
     end

@@ -65,6 +65,19 @@ local LOCALES = {
         ZONE_VENDORS_HEADER = "Vendors (%s)",
         ZONE_VENDORS_EXPORT = "# ATT Vendors (%s: %d/%d collected)",
         MSG_ATT_VERSION_WARN = "|cfffacc15AITodo:|r AllTheThings updated (v%s, tested with v%s). Please verify ATT integration.",
+        HELP_HEADER = "|cff55ccffAITodo Commands:|r",
+        HELP_LINES = {
+            "  |cff38bdf8/todo|r - Show / hide tracker window",
+            "  |cff38bdf8/todo import|r - Open import modal",
+            "  |cff38bdf8/todo export|r - Open export modal",
+            "  |cff38bdf8/todo nav|r - Set TomTom / pin waypoint to next open task",
+            "  |cff38bdf8/todo run|r - Include / exclude current character in Run",
+            "  |cff38bdf8/todo run list|r - List all tracked characters",
+            "  |cff38bdf8/todo lang auto|de|en|r - Switch addon language",
+            "  |cff38bdf8/todo clear|r - Clear current task list",
+            "  |cff38bdf8/todo reset|r - Reset window position",
+            "  |cff9ca3afMouse:|r Left-click: Toggle | Shift-click: Waypoint | Right-click: Remove",
+        },
     },
 
     deDE = {
@@ -131,6 +144,19 @@ local LOCALES = {
         ZONE_VENDORS_HEADER = "Händler (%s)",
         ZONE_VENDORS_EXPORT = "# ATT Händler (%s: %d/%d gesammelt)",
         MSG_ATT_VERSION_WARN = "|cfffacc15AITodo:|r AllTheThings wurde aktualisiert (v%s, getestet mit v%s). Bitte Integration prüfen.",
+        HELP_HEADER = "|cff55ccffAITodo Befehle:|r",
+        HELP_LINES = {
+            "  |cff38bdf8/todo|r - Tracker-Fenster ein-/ausblenden",
+            "  |cff38bdf8/todo import|r - Import-Fenster öffnen",
+            "  |cff38bdf8/todo export|r - Export-Fenster öffnen",
+            "  |cff38bdf8/todo nav|r - TomTom-/Karten-Wegpunkt zum nächsten Ziel",
+            "  |cff38bdf8/todo run|r - Aktuellen Charakter im Run ein-/ausschließen",
+            "  |cff38bdf8/todo run list|r - Alle erfassten Charaktere anzeigen",
+            "  |cff38bdf8/todo lang auto|de|en|r - Sprache umschalten",
+            "  |cff38bdf8/todo clear|r - Aktuelle Aufgabenliste leeren",
+            "  |cff38bdf8/todo reset|r - Fensterposition zurücksetzen",
+            "  |cff9ca3afMaus:|r Linksklick: Abhaken | Shift-Klick: Wegpunkt | Rechtsklick: Entfernen",
+        },
     },
 }
 
