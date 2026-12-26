@@ -75,6 +75,12 @@ local function EnsureDB()
     end
     if type(AITodoDB.chars) ~= "table" then
         AITodoDB.chars = {}
+    else
+        for k, v in pairs(AITodoDB.chars) do
+            if type(v) == "table" and not v.region then
+                AITodoDB.chars[k] = nil
+            end
+        end
     end
     if type(AITodoDB.zoneDropsByRegion) ~= "table" then
         AITodoDB.zoneDropsByRegion = {}
