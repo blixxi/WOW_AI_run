@@ -4,6 +4,7 @@
 ## Author: bjoer
 ## Version: 0.1.0
 ## SavedVariables: AITodoDB
+## AddonCompartmentFunc: AITodo_OnAddonCompartmentClick
 
 Core.lua
 UI.lua

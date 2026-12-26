@@ -1,0 +1,370 @@
+local addonName, ns = ...
+AITodo = ns
+
+local VALID_TYPES = {
+    Q = true,
+    A = true,
+    M = true,
+    P = true,
+    T = true,
+    TM = true,
+    I = true,
+}
+
+ns.TYPE_LABELS = {
+    Q = "Quest",
+    A = "Erfolg",
+    M = "Mount",
+    P = "Pet",
+    T = "Toy",
+    TM = "Transmog",
+    I = "Item",
+    MANUAL = "Manuell",
+}
+
+local DEFAULT_SETTINGS = {
+    locked = false,
+    collapsed = false,
+    hideCompleted = false,
+    shown = true,
+    width = 330,
+    height = 360,
+    point = nil,
+}
+
+local function Trim(str)
+    if not str then return "" end
+    return (str:gsub("^%s*(.-)%s*$", "%1"))
+end
+
+local function EnsureDB()
+    if type(AITodoDB) ~= "table" then
+        AITodoDB = {}
+    end
+    if type(AITodoDB.tasks) ~= "table" then
+        AITodoDB.tasks = {}
+    end
+    if type(AITodoDB.settings) ~= "table" then
+        AITodoDB.settings = {}
+    end
+    for k, v in pairs(DEFAULT_SETTINGS) do
+        if AITodoDB.settings[k] == nil then
+            AITodoDB.settings[k] = v
+        end
+    end
+end
+
+function ns.CheckAutoCompletion(task)
+    if not task or not task.refId or task.type == "MANUAL" or task.type == "HEADER" then
+        return false
+    end
+
+    local id = tonumber(task.refId)
+    if not id then return false end
+
+    local t = task.type
+    if t == "Q" then
+        if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
+            return C_QuestLog.IsQuestFlaggedCompleted(id) == true
+        end
+    elseif t == "A" then
+        if GetAchievementInfo then
+            local _, _, _, completed = GetAchievementInfo(id)
+            return completed == true
+        end
+    elseif t == "M" then
+        if C_MountJournal and C_MountJournal.GetMountInfoByID then
+            local name, _, _, _, _, _, _, _, _, _, isCollected = C_MountJournal.GetMountInfoByID(id)
+            if name ~= nil then
+                return isCollected == true
+            end
+            if C_MountJournal.GetMountFromSpell then
+                local mountID = C_MountJournal.GetMountFromSpell(id)
+                if mountID then
+                    local _, _, _, _, _, _, _, _, _, _, collectedFromSpell = C_MountJournal.GetMountInfoByID(mountID)
+                    return collectedFromSpell == true
+                end
+            end
+        end
+    elseif t == "P" then
+        if C_PetJournal and C_PetJournal.GetNumCollectedInfo then
+            local numCollected = C_PetJournal.GetNumCollectedInfo(id)
+            return numCollected ~= nil and numCollected > 0
+        end
+    elseif t == "T" then
+        if PlayerHasToy then
+            return PlayerHasToy(id) == true
+        end
+    elseif t == "TM" then
+        if C_TransmogCollection then
+            if C_TransmogCollection.PlayerHasTransmogByItemInfo and C_TransmogCollection.PlayerHasTransmogByItemInfo(id) then
+                return true
+            end
+            if C_TransmogCollection.PlayerHasTransmog and C_TransmogCollection.PlayerHasTransmog(id) then
+                return true
+            end
+        end
+    elseif t == "I" then
+        if C_Item and C_Item.GetItemCount then
+            return (C_Item.GetItemCount(id, true) or 0) > 0
+        elseif GetItemCount then
+            return (GetItemCount(id, true) or 0) > 0
+        end
+    end
+
+    return false
+end
+
+function ns.IsTaskDone(task)
+    if not task or task.type == "HEADER" then
+        return false
+    end
+    return (task.autoDone == true) or (task.manualDone == true)
+end
+
+function ns.RefreshAutoStates()
+    if not AITodoDB or not AITodoDB.tasks then return false end
+    local changed = false
+    for _, task in ipairs(AITodoDB.tasks) do
+        if task.type ~= "HEADER" and task.type ~= "MANUAL" then
+            local newState = ns.CheckAutoCompletion(task)
+            if task.autoDone ~= newState then
+                task.autoDone = newState
+                changed = true
+            end
+        end
+    end
+    return changed
+end
+
+function ns.GetProgress()
+    local total, done = 0, 0
+    if AITodoDB and AITodoDB.tasks then
+        for _, task in ipairs(AITodoDB.tasks) do
+            if task.type ~= "HEADER" then
+                total = total + 1
+                if ns.IsTaskDone(task) then
+                    done = done + 1
+                end
+            end
+        end
+    end
+    return done, total
+end
+
+function ns.ParseTasks(rawText)
+    local parsed = {}
+    if not rawText or rawText == "" then
+        return parsed
+    end
+
+    for line in rawText:gmatch("[^\r\n]+") do
+        local clean = Trim(line)
+        if clean ~= "" then
+            if clean:sub(1, 1) == "#" then
+                local headerTitle = Trim(clean:gsub("^#+%s*", ""))
+                if headerTitle ~= "" then
+                    table.insert(parsed, {
+                        type = "HEADER",
+                        title = headerTitle,
+                    })
+                end
+            else
+                -- Strip common list prefixes like "1. ", "1) ", "- ", "* ", "• "
+                clean = Trim(clean:gsub("^%d+[%.%)]%s+", ""))
+                clean = Trim(clean:gsub("^[%-%*]%s+", ""))
+
+                local preChecked = false
+                local checkChar, restAfterCheck = clean:match("^%[([xX ])%]%s*(.*)")
+                if checkChar then
+                    preChecked = (checkChar == "x" or checkChar == "X")
+                    clean = Trim(restAfterCheck)
+                end
+
+                local taskType = "MANUAL"
+                local refId = nil
+
+                local tagType, tagId, restAfterTag = clean:match("^%[([a-zA-Z]+):(%d+)%]%s*(.*)")
+                if tagType and tagId then
+                    local upperType = tagType:upper()
+                    if VALID_TYPES[upperType] then
+                        taskType = upperType
+                        refId = tonumber(tagId)
+                        clean = Trim(restAfterTag)
+                    end
+                end
+
+                local title = clean
+                local note = nil
+                local left, right = clean:match("^(.-)%s*|%s*(.+)$")
+                if left and Trim(left) ~= "" then
+                    title = Trim(left)
+                    note = Trim(right)
+                    if note == "" then note = nil end
+                end
+
+                if title ~= "" then
+                    local task = {
+                        type = taskType,
+                        refId = refId,
+                        title = title,
+                        note = note,
+                        manualDone = preChecked,
+                        autoDone = false,
+                    }
+                    task.autoDone = ns.CheckAutoCompletion(task)
+                    table.insert(parsed, task)
+                end
+            end
+        end
+    end
+
+    return parsed
+end
+
+function ns.ImportTasks(rawText, append)
+    local newTasks = ns.ParseTasks(rawText)
+    if #newTasks == 0 then
+        return 0
+    end
+
+    if not append then
+        AITodoDB.tasks = {}
+    end
+
+    for _, task in ipairs(newTasks) do
+        table.insert(AITodoDB.tasks, task)
+    end
+
+    if ns.RefreshUI then
+        ns.RefreshUI()
+    end
+    return #newTasks
+end
+
+function ns.ExportTasks()
+    if not AITodoDB or not AITodoDB.tasks or #AITodoDB.tasks == 0 then
+        return "# Keine Aufgaben vorhanden"
+    end
+
+    local doneCount, totalCount = ns.GetProgress()
+    local lines = {
+        string.format("# AITodo Status (%d/%d erledigt)", doneCount, totalCount),
+    }
+
+    for _, task in ipairs(AITodoDB.tasks) do
+        if task.type == "HEADER" then
+            table.insert(lines, "")
+            table.insert(lines, "# " .. task.title)
+        else
+            local mark = ns.IsTaskDone(task) and "[x]" or "[ ]"
+            local tag = ""
+            if task.type ~= "MANUAL" and task.refId then
+                tag = string.format("[%s:%d] ", task.type, task.refId)
+            end
+            local notePart = task.note and (" | " .. task.note) or ""
+            table.insert(lines, string.format("- %s %s%s%s", mark, tag, task.title, notePart))
+        end
+    end
+
+    return table.concat(lines, "\n")
+end
+
+function ns.ToggleTask(index)
+    local task = AITodoDB.tasks and AITodoDB.tasks[index]
+    if not task or task.type == "HEADER" then return end
+
+    if task.autoDone then
+        -- Auto-completed items cannot be unchecked manually, but we can refresh just in case
+        task.autoDone = ns.CheckAutoCompletion(task)
+    else
+        task.manualDone = not task.manualDone
+    end
+
+    if ns.RefreshUI then
+        ns.RefreshUI()
+    end
+end
+
+function ns.RemoveTask(index)
+    if not AITodoDB.tasks or not AITodoDB.tasks[index] then return end
+    table.remove(AITodoDB.tasks, index)
+    if ns.RefreshUI then
+        ns.RefreshUI()
+    end
+end
+
+function ns.ClearTasks()
+    AITodoDB.tasks = {}
+    if ns.RefreshUI then
+        ns.RefreshUI()
+    end
+end
+
+-- Event handling with debounce for rapid updates
+local eventFrame = CreateFrame("Frame")
+local pendingRefresh = false
+
+local function ScheduleRefresh()
+    if pendingRefresh then return end
+    pendingRefresh = true
+    C_Timer.After(0.25, function()
+        pendingRefresh = false
+        if ns.RefreshAutoStates() and ns.RefreshUI then
+            ns.RefreshUI()
+        end
+    end)
+end
+
+local TRACKED_EVENTS = {
+    "PLAYER_LOGIN",
+    "QUEST_TURNED_IN",
+    "QUEST_LOG_UPDATE",
+    "ACHIEVEMENT_EARNED",
+    "NEW_MOUNT_ADDED",
+    "NEW_PET_ADDED",
+    "TOYS_UPDATED",
+    "TRANSMOG_COLLECTION_UPDATED",
+    "BAG_UPDATE_DELAYED",
+}
+
+for _, ev in ipairs(TRACKED_EVENTS) do
+    eventFrame:RegisterEvent(ev)
+end
+
+eventFrame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGIN" then
+        EnsureDB()
+        ns.RefreshAutoStates()
+        if ns.InitUI then
+            ns.InitUI()
+        end
+    else
+        ScheduleRefresh()
+    end
+end)
+
+-- Slash commands
+SLASH_AITODO1 = "/todo"
+SLASH_AITODO2 = "/aitodo"
+SlashCmdList["AITODO"] = function(msg)
+    local cmd = Trim(msg):lower()
+    if cmd == "import" then
+        if ns.ShowModal then ns.ShowModal("IMPORT") end
+    elseif cmd == "export" then
+        if ns.ShowModal then ns.ShowModal("EXPORT") end
+    elseif cmd == "clear" then
+        ns.ClearTasks()
+        print("|cff55ccffAITodo:|r Aufgabenliste geleert.")
+    elseif cmd == "reset" then
+        if ns.ResetPosition then ns.ResetPosition() end
+    else
+        if ns.ToggleMainFrame then ns.ToggleMainFrame() end
+    end
+end
+
+function AITodo_OnAddonCompartmentClick()
+    if ns.ToggleMainFrame then
+        ns.ToggleMainFrame()
+    end
+end

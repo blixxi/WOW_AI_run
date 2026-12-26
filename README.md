@@ -2,16 +2,50 @@
 
 Ein schlankes, modernes World of Warcraft (Retail) Addon, mit dem du dir von einer AI Aufgabenlisten (z. B. für einen Fresh-Account AllTheThings-Run) generieren lassen, direkt im Spiel importieren und übersichtlich abhaken kannst.
 
-## Geplante Features
-- **In-Game Import**: Aufgabenlisten per Copy & Paste direkt im Spiel einfügen
+## Features
+- **In-Game Import**: Aufgabenlisten per Copy & Paste direkt im Spiel einfügen (`Ersetzen` oder `Anhängen`)
 - **Auto-Erkennung & Manuelles Abhaken**:
-  - Quests (`[Q:ID]`)
-  - Achievements (`[A:ID]`)
-  - Mounts (`[M:ID]`), Pets (`[P:ID]`), Toys (`[T:ID]`)
-  - Transmog (`[TM:ID]`) & Items (`[I:ID]`)
-  - Manuelle Aufgaben ohne ID
-- **Cleanes UI**: Kompakt, verschiebbar, einklappbar, mit Filter für erledigte Aufgaben
-- **AI-Export**: Aktuellen Fortschritt mit einem Klick zurück an die AI kopieren
+  - Quests (`[Q:QuestID]`)
+  - Achievements / Erfolge (`[A:AchievementID]`)
+  - Mounts (`[M:MountID]` oder SpellID)
+  - Pets (`[P:SpeciesID]`)
+  - Toys (`[T:ItemID]`)
+  - Transmog (`[TM:ItemID]`)
+  - Items in Tasche/Bank (`[I:ItemID]`)
+  - Manuelle Aufgaben ohne ID (Klick zum Abhaken)
+- **Cleanes UI**: Dunkles, aufgeräumtes Fenster mit Fortschrittszähler (`3/10`), Filter für erledigte Aufgaben (`Offen`), Positionssperre (`L`/`U`), Einklappen (`-`) und Mausrad-Scrollen
+- **AI-Export (`Exp`)**: Aktuellen Fortschritt mit einem Klick zurück an die AI kopieren
+
+## Installation
+Kopiere den Ordner `AITodo` nach:
+```text
+<WoW-Ordner>\_retail_\Interface\AddOns\AITodo
+```
+*(Optional per Symlink/Junction auf dieses Repository verlinken, damit Änderungen sofort im Spiel landen.)*
+
+## Slash-Befehle
+- `/todo` oder `/aitodo` – Fenster ein-/ausblenden (auch über das Addon-Compartment an der Minimap)
+- `/todo import` – Import-Fenster öffnen
+- `/todo export` – Export-Fenster öffnen
+- `/todo clear` – Alle Aufgaben löschen
+- `/todo reset` – Fensterposition zurücksetzen
+
+## AI-Prompt-Vorlage
+Kopiere diesen Prompt in deine AI (z. B. ChatGPT, Claude, Gemini), um direkt kompatible Listen zu erhalten:
+
+```text
+Gib mir die nächsten 10 Aufgaben für meinen WoW Retail Fresh-Account AllTheThings-Run.
+Formatiere jede Zeile exakt so für mein AITodo-Addon (keine Erklärungen außerhalb der Liste):
+- [Q:QuestID] Kurzer Titel | Optionaler Hinweis/Zone
+- [A:AchievementID] Kurzer Titel | Optionaler Hinweis
+- [M:MountID] Mount-Name | Quelle
+- [P:SpeciesID] Pet-Name | Quelle
+- [T:ItemID] Toy-Name | Quelle
+- [TM:ItemID] Transmog-Name | Quelle
+- [I:ItemID] Item-Name | Quelle
+- Manuelle Aufgabe ohne ID | Optionaler Hinweis
+Optional kannst du Gruppen mit "# Überschrift" trennen.
+```
 
 ## Projektstruktur
 ```text
@@ -20,6 +54,6 @@ WOW_AI_run/
 ├── README.md
 └── AITodo/
     ├── AITodo.toc
-    ├── Core.lua      (geplant)
-    └── UI.lua        (geplant)
+    ├── Core.lua
+    └── UI.lua
 ```

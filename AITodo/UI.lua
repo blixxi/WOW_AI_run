@@ -1,0 +1,548 @@
+local _, ns = ...
+
+local BACKDROP_MAIN = {
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 1,
+}
+
+local TYPE_COLORS = {
+    Q = { 0.98, 0.80, 0.08 },
+    A = { 0.38, 0.65, 0.98 },
+    M = { 0.75, 0.52, 0.99 },
+    P = { 0.20, 0.83, 0.60 },
+    T = { 0.96, 0.45, 0.71 },
+    TM = { 0.98, 0.57, 0.24 },
+    I = { 0.64, 0.90, 0.21 },
+    MANUAL = { 0.61, 0.64, 0.69 },
+}
+
+local ROW_HEIGHT = 24
+local HEADER_HEIGHT = 28
+local PAD = 8
+
+local mainFrame
+local headerFrame
+local titleText
+local progressText
+local scrollFrame
+local contentFrame
+local emptyText
+local filterBtn
+local lockBtn
+local collapseBtn
+local modalFrame
+
+local rowPool = {}
+
+local function CreateCleanButton(parent, label, width, height, tooltipText, onClick)
+    local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    btn:SetSize(width, height)
+    btn:SetBackdrop(BACKDROP_MAIN)
+    btn:SetBackdropColor(0.14, 0.16, 0.20, 0.9)
+    btn:SetBackdropBorderColor(0.24, 0.27, 0.33, 0.9)
+
+    local fs = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetPoint("CENTER")
+    fs:SetText(label)
+    fs:SetTextColor(0.85, 0.88, 0.92)
+    btn.label = fs
+
+    btn:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(0.22, 0.25, 0.31, 1)
+        self:SetBackdropBorderColor(0.35, 0.75, 0.95, 0.9)
+        if tooltipText then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(tooltipText, 1, 1, 1)
+            GameTooltip:Show()
+        end
+    end)
+    btn:SetScript("OnLeave", function(self)
+        if not self.isActive then
+            self:SetBackdropColor(0.14, 0.16, 0.20, 0.9)
+            self:SetBackdropBorderColor(0.24, 0.27, 0.33, 0.9)
+        else
+            self:SetBackdropColor(0.15, 0.35, 0.45, 0.95)
+            self:SetBackdropBorderColor(0.33, 0.80, 1.0, 0.95)
+        end
+        GameTooltip:Hide()
+    end)
+    btn:SetScript("OnClick", onClick)
+    return btn
+end
+
+local function SetButtonActive(btn, active)
+    btn.isActive = active
+    if active then
+        btn:SetBackdropColor(0.15, 0.35, 0.45, 0.95)
+        btn:SetBackdropBorderColor(0.33, 0.80, 1.0, 0.95)
+        btn.label:SetTextColor(1, 1, 1)
+    else
+        btn:SetBackdropColor(0.14, 0.16, 0.20, 0.9)
+        btn:SetBackdropBorderColor(0.24, 0.27, 0.33, 0.9)
+        btn.label:SetTextColor(0.85, 0.88, 0.92)
+    end
+end
+
+local function SavePosition()
+    if not mainFrame or not AITodoDB or not AITodoDB.settings then return end
+    local point, _, relativePoint, xOfs, yOfs = mainFrame:GetPoint()
+    AITodoDB.settings.point = { point, relativePoint, xOfs, yOfs }
+end
+
+local function RestorePosition()
+    if not mainFrame then return end
+    mainFrame:ClearAllPoints()
+    local p = AITodoDB and AITodoDB.settings and AITodoDB.settings.point
+    if p and #p == 4 then
+        mainFrame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    else
+        mainFrame:SetPoint("RIGHT", UIParent, "RIGHT", -40, 60)
+    end
+end
+
+local function AcquireRow(index)
+    local row = rowPool[index]
+    if row then return row end
+
+    row = CreateFrame("Button", nil, contentFrame)
+    row:SetHeight(ROW_HEIGHT)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+    row.bg = row:CreateTexture(nil, "BACKGROUND")
+    row.bg:SetAllPoints()
+    row.bg:SetColorTexture(1, 1, 1, 0)
+
+    -- Checkbox
+    row.check = CreateFrame("Frame", nil, row, "BackdropTemplate")
+    row.check:SetSize(13, 13)
+    row.check:SetPoint("LEFT", row, "LEFT", 4, 0)
+    row.check:SetBackdrop(BACKDROP_MAIN)
+
+    row.checkFill = row.check:CreateTexture(nil, "ARTWORK")
+    row.checkFill:SetPoint("TOPLEFT", 2, -2)
+    row.checkFill:SetPoint("BOTTOMRIGHT", -2, 2)
+    row.checkFill:SetColorTexture(0.29, 0.87, 0.50, 0.95)
+
+    -- Type badge
+    row.badge = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    row.badge:SetPoint("LEFT", row.check, "RIGHT", 6, 0)
+    row.badge:SetJustifyH("LEFT")
+
+    -- Title
+    row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.text:SetPoint("LEFT", row.badge, "RIGHT", 4, 0)
+    row.text:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    row.text:SetJustifyH("LEFT")
+    row.text:SetWordWrap(false)
+
+    -- Header divider line
+    row.divider = row:CreateTexture(nil, "ARTWORK")
+    row.divider:SetHeight(1)
+    row.divider:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 4, 1)
+    row.divider:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -4, 1)
+    row.divider:SetColorTexture(0.33, 0.80, 1.0, 0.25)
+
+    row:SetScript("OnEnter", function(self)
+        if not self.task or self.task.type == "HEADER" then return end
+        self.bg:SetColorTexture(1, 1, 1, 0.06)
+
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine(self.task.title, 1, 1, 1, true)
+        if self.task.note then
+            GameTooltip:AddLine(self.task.note, 0.75, 0.82, 0.90, true)
+        end
+        GameTooltip:AddLine(" ")
+
+        local typeLabel = ns.TYPE_LABELS[self.task.type] or self.task.type
+        if self.task.refId then
+            GameTooltip:AddDoubleLine("Typ:", string.format("%s (ID: %d)", typeLabel, self.task.refId), 0.6, 0.6, 0.65, 0.9, 0.9, 0.95)
+        else
+            GameTooltip:AddDoubleLine("Typ:", typeLabel, 0.6, 0.6, 0.65, 0.9, 0.9, 0.95)
+        end
+
+        local statusStr = "|cfff87171Offen|r"
+        if self.task.autoDone then
+            statusStr = "|cff4ade80Erledigt (Auto)|r"
+        elseif self.task.manualDone then
+            statusStr = "|cff4ade80Erledigt (Manuell)|r"
+        end
+        GameTooltip:AddDoubleLine("Status:", statusStr, 0.6, 0.6, 0.65, 1, 1, 1)
+        GameTooltip:AddLine("Linksklick: Abhaken  |  Rechtsklick: Entfernen", 0.45, 0.48, 0.54)
+        GameTooltip:Show()
+    end)
+
+    row:SetScript("OnLeave", function(self)
+        self.bg:SetColorTexture(1, 1, 1, 0)
+        GameTooltip:Hide()
+    end)
+
+    row:SetScript("OnClick", function(self, button)
+        if not self.taskIndex or not self.task or self.task.type == "HEADER" then return end
+        if button == "LeftButton" then
+            ns.ToggleTask(self.taskIndex)
+        elseif button == "RightButton" then
+            ns.RemoveTask(self.taskIndex)
+        end
+    end)
+
+    rowPool[index] = row
+    return row
+end
+
+function ns.RefreshUI()
+    if not mainFrame then return end
+
+    local settings = AITodoDB.settings
+    local tasks = AITodoDB.tasks or {}
+    local doneCount, totalCount = ns.GetProgress()
+
+    -- Progress text
+    if totalCount > 0 and doneCount == totalCount then
+        progressText:SetText(string.format("|cff4ade80%d/%d|r", doneCount, totalCount))
+    else
+        progressText:SetText(string.format("|cff9ca3af%d/%d|r", doneCount, totalCount))
+    end
+
+    SetButtonActive(filterBtn, settings.hideCompleted)
+    SetButtonActive(lockBtn, settings.locked)
+    lockBtn.label:SetText(settings.locked and "L" or "U")
+    collapseBtn.label:SetText(settings.collapsed and "+" or "-")
+
+    if settings.collapsed then
+        scrollFrame:Hide()
+        emptyText:Hide()
+        mainFrame:SetHeight(HEADER_HEIGHT)
+        return
+    else
+        scrollFrame:Show()
+        mainFrame:SetHeight(settings.height or 360)
+    end
+
+    -- Hide all pooled rows first
+    for _, row in ipairs(rowPool) do
+        row:Hide()
+    end
+
+    local visibleIndex = 0
+    local yOffset = 0
+    local contentWidth = scrollFrame:GetWidth()
+    if contentWidth < 50 then contentWidth = (settings.width or 330) - (PAD * 2) end
+    contentFrame:SetWidth(contentWidth)
+
+    for i, task in ipairs(tasks) do
+        local isDone = ns.IsTaskDone(task)
+        local shouldShow = true
+        if settings.hideCompleted and task.type ~= "HEADER" and isDone then
+            shouldShow = false
+        end
+
+        if shouldShow then
+            visibleIndex = visibleIndex + 1
+            local row = AcquireRow(visibleIndex)
+            row.taskIndex = i
+            row.task = task
+
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 0, -yOffset)
+            row:SetPoint("TOPRIGHT", contentFrame, "TOPRIGHT", 0, -yOffset)
+
+            if task.type == "HEADER" then
+                row.check:Hide()
+                row.badge:SetText("")
+                row.badge:SetWidth(1)
+                row.text:ClearAllPoints()
+                row.text:SetPoint("LEFT", row, "LEFT", 4, 0)
+                row.text:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+                row.text:SetText(task.title)
+                row.text:SetTextColor(0.33, 0.80, 1.0)
+                row.divider:Show()
+            else
+                row.check:Show()
+                row.divider:Hide()
+
+                if isDone then
+                    row.check:SetBackdropColor(0.10, 0.25, 0.16, 0.95)
+                    row.check:SetBackdropBorderColor(0.29, 0.87, 0.50, 0.95)
+                    row.checkFill:Show()
+                else
+                    row.check:SetBackdropColor(0.08, 0.09, 0.12, 0.95)
+                    row.check:SetBackdropBorderColor(0.32, 0.36, 0.44, 0.95)
+                    row.checkFill:Hide()
+                end
+
+                if task.type ~= "MANUAL" then
+                    local c = TYPE_COLORS[task.type] or TYPE_COLORS.MANUAL
+                    row.badge:SetText(task.type)
+                    row.badge:SetTextColor(c[1], c[2], c[3], isDone and 0.45 or 0.95)
+                    row.badge:SetWidth(22)
+                    row.text:ClearAllPoints()
+                    row.text:SetPoint("LEFT", row.badge, "RIGHT", 4, 0)
+                    row.text:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+                else
+                    row.badge:SetText("")
+                    row.badge:SetWidth(1)
+                    row.text:ClearAllPoints()
+                    row.text:SetPoint("LEFT", row.check, "RIGHT", 6, 0)
+                    row.text:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+                end
+
+                row.text:SetText(task.title)
+                if isDone then
+                    row.text:SetTextColor(0.45, 0.48, 0.54)
+                else
+                    row.text:SetTextColor(0.92, 0.94, 0.96)
+                end
+            end
+
+            row:Show()
+            yOffset = yOffset + ROW_HEIGHT
+        end
+    end
+
+    contentFrame:SetHeight(math.max(1, yOffset))
+
+    if visibleIndex == 0 then
+        if totalCount == 0 then
+            emptyText:SetText("Keine Aufgaben.\nKlicke auf [+] um eine AI-Liste einzufügen.")
+        else
+            emptyText:SetText("Alle Aufgaben erledigt!")
+        end
+        emptyText:Show()
+    else
+        emptyText:Hide()
+    end
+end
+
+local function CreateModal()
+    if modalFrame then return modalFrame end
+
+    modalFrame = CreateFrame("Frame", "AITodoModal", UIParent, "BackdropTemplate")
+    modalFrame:SetSize(480, 340)
+    modalFrame:SetPoint("CENTER")
+    modalFrame:SetFrameStrata("DIALOG")
+    modalFrame:SetBackdrop(BACKDROP_MAIN)
+    modalFrame:SetBackdropColor(0.07, 0.08, 0.10, 0.96)
+    modalFrame:SetBackdropBorderColor(0.28, 0.32, 0.38, 1)
+    modalFrame:SetMovable(true)
+    modalFrame:EnableMouse(true)
+    modalFrame:RegisterForDrag("LeftButton")
+    modalFrame:SetScript("OnDragStart", modalFrame.StartMoving)
+    modalFrame:SetScript("OnDragStop", modalFrame.StopMovingOrSizing)
+    modalFrame:Hide()
+
+    modalFrame.title = modalFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    modalFrame.title:SetPoint("TOPLEFT", modalFrame, "TOPLEFT", 12, -10)
+    modalFrame.title:SetTextColor(0.33, 0.80, 1.0)
+
+    local closeX = CreateCleanButton(modalFrame, "×", 20, 20, "Schließen", function()
+        modalFrame:Hide()
+    end)
+    closeX:SetPoint("TOPRIGHT", modalFrame, "TOPRIGHT", -8, -8)
+
+    local boxContainer = CreateFrame("Frame", nil, modalFrame, "BackdropTemplate")
+    boxContainer:SetPoint("TOPLEFT", modalFrame, "TOPLEFT", 12, -36)
+    boxContainer:SetPoint("BOTTOMRIGHT", modalFrame, "BOTTOMRIGHT", -12, 62)
+    boxContainer:SetBackdrop(BACKDROP_MAIN)
+    boxContainer:SetBackdropColor(0.04, 0.05, 0.06, 0.95)
+    boxContainer:SetBackdropBorderColor(0.20, 0.22, 0.26, 1)
+
+    local sf = CreateFrame("ScrollFrame", nil, boxContainer, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", boxContainer, "TOPLEFT", 6, -6)
+    sf:SetPoint("BOTTOMRIGHT", boxContainer, "BOTTOMRIGHT", -24, 6)
+
+    local eb = CreateFrame("EditBox", nil, sf)
+    eb:SetMultiLine(true)
+    eb:SetFontObject(ChatFontNormal)
+    eb:SetWidth(420)
+    eb:SetAutoFocus(false)
+    eb:SetScript("OnEscapePressed", function()
+        modalFrame:Hide()
+    end)
+    sf:SetScrollChild(eb)
+    modalFrame.editBox = eb
+
+    boxContainer:SetScript("OnMouseDown", function()
+        eb:SetFocus()
+    end)
+
+    modalFrame.hint = modalFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    modalFrame.hint:SetPoint("BOTTOMLEFT", modalFrame, "BOTTOMLEFT", 12, 42)
+    modalFrame.hint:SetPoint("BOTTOMRIGHT", modalFrame, "BOTTOMRIGHT", -12, 42)
+    modalFrame.hint:SetJustifyH("LEFT")
+    modalFrame.hint:SetTextColor(0.55, 0.58, 0.64)
+
+    modalFrame.replaceBtn = CreateCleanButton(modalFrame, "Ersetzen", 90, 24, "Aktuelle Liste ersetzen", function()
+        local count = ns.ImportTasks(eb:GetText(), false)
+        if count > 0 then
+            modalFrame:Hide()
+        end
+    end)
+    modalFrame.replaceBtn:SetPoint("BOTTOMLEFT", modalFrame, "BOTTOMLEFT", 12, 10)
+
+    modalFrame.appendBtn = CreateCleanButton(modalFrame, "Anhängen", 90, 24, "An aktuelle Liste anhängen", function()
+        local count = ns.ImportTasks(eb:GetText(), true)
+        if count > 0 then
+            modalFrame:Hide()
+        end
+    end)
+    modalFrame.appendBtn:SetPoint("LEFT", modalFrame.replaceBtn, "RIGHT", 8, 0)
+
+    modalFrame.cancelBtn = CreateCleanButton(modalFrame, "Schließen", 90, 24, nil, function()
+        modalFrame:Hide()
+    end)
+    modalFrame.cancelBtn:SetPoint("BOTTOMRIGHT", modalFrame, "BOTTOMRIGHT", -12, 10)
+
+    return modalFrame
+end
+
+function ns.ShowModal(mode)
+    local modal = CreateModal()
+    if mode == "EXPORT" then
+        modal.title:SetText("Status für AI exportieren")
+        modal.hint:SetText("Text mit Strg+C kopieren und zurück in deine AI einfügen.")
+        modal.replaceBtn:Hide()
+        modal.appendBtn:Hide()
+        modal.editBox:SetText(ns.ExportTasks())
+        modal:Show()
+        modal.editBox:SetFocus()
+        modal.editBox:HighlightText()
+    else
+        modal.title:SetText("AI-Aufgabenliste importieren")
+        modal.hint:SetText("Format: [Q:ID], [A:ID], [M:ID], [P:ID], [T:ID], [TM:ID], [I:ID] Titel | Notiz")
+        modal.replaceBtn:Show()
+        modal.appendBtn:Show()
+        modal.editBox:SetText("")
+        modal:Show()
+        modal.editBox:SetFocus()
+    end
+end
+
+function ns.ToggleMainFrame()
+    if not mainFrame then return end
+    local shown = not mainFrame:IsShown()
+    AITodoDB.settings.shown = shown
+    if shown then
+        mainFrame:Show()
+        ns.RefreshUI()
+    else
+        mainFrame:Hide()
+    end
+end
+
+function ns.ResetPosition()
+    if not mainFrame or not AITodoDB or not AITodoDB.settings then return end
+    AITodoDB.settings.point = nil
+    RestorePosition()
+    if not mainFrame:IsShown() then
+        AITodoDB.settings.shown = true
+        mainFrame:Show()
+    end
+    ns.RefreshUI()
+end
+
+function ns.InitUI()
+    if mainFrame then return end
+    local settings = AITodoDB.settings
+
+    mainFrame = CreateFrame("Frame", "AITodoFrame", UIParent, "BackdropTemplate")
+    mainFrame:SetSize(settings.width or 330, settings.height or 360)
+    mainFrame:SetBackdrop(BACKDROP_MAIN)
+    mainFrame:SetBackdropColor(0.07, 0.08, 0.10, 0.90)
+    mainFrame:SetBackdropBorderColor(0.22, 0.24, 0.28, 0.95)
+    mainFrame:SetClampedToScreen(true)
+    mainFrame:SetMovable(true)
+    mainFrame:EnableMouse(true)
+    RestorePosition()
+
+    -- Header
+    headerFrame = CreateFrame("Frame", nil, mainFrame, "BackdropTemplate")
+    headerFrame:SetHeight(HEADER_HEIGHT)
+    headerFrame:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", 0, 0)
+    headerFrame:SetPoint("TOPRIGHT", mainFrame, "TOPRIGHT", 0, 0)
+    headerFrame:SetBackdrop(BACKDROP_MAIN)
+    headerFrame:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
+    headerFrame:SetBackdropBorderColor(0.22, 0.24, 0.28, 0.95)
+    headerFrame:EnableMouse(true)
+    headerFrame:RegisterForDrag("LeftButton")
+    headerFrame:SetScript("OnDragStart", function()
+        if not AITodoDB.settings.locked then
+            mainFrame:StartMoving()
+        end
+    end)
+    headerFrame:SetScript("OnDragStop", function()
+        mainFrame:StopMovingOrSizing()
+        SavePosition()
+    end)
+
+    titleText = headerFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    titleText:SetPoint("LEFT", headerFrame, "LEFT", 10, 0)
+    titleText:SetText("|cff55ccffAITodo|r")
+
+    progressText = headerFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    progressText:SetPoint("LEFT", titleText, "RIGHT", 6, 0)
+
+    -- Header Buttons (right to left)
+    local closeBtn = CreateCleanButton(headerFrame, "×", 20, 18, "Ausblenden (/todo)", function()
+        ns.ToggleMainFrame()
+    end)
+    closeBtn:SetPoint("RIGHT", headerFrame, "RIGHT", -5, 0)
+
+    collapseBtn = CreateCleanButton(headerFrame, "-", 20, 18, "Einklappen / Ausklappen", function()
+        AITodoDB.settings.collapsed = not AITodoDB.settings.collapsed
+        ns.RefreshUI()
+    end)
+    collapseBtn:SetPoint("RIGHT", closeBtn, "LEFT", -3, 0)
+
+    lockBtn = CreateCleanButton(headerFrame, "U", 20, 18, "Position sperren / entsperren", function()
+        AITodoDB.settings.locked = not AITodoDB.settings.locked
+        ns.RefreshUI()
+    end)
+    lockBtn:SetPoint("RIGHT", collapseBtn, "LEFT", -3, 0)
+
+    filterBtn = CreateCleanButton(headerFrame, "Offen", 40, 18, "Erledigte Aufgaben ausblenden", function()
+        AITodoDB.settings.hideCompleted = not AITodoDB.settings.hideCompleted
+        ns.RefreshUI()
+    end)
+    filterBtn:SetPoint("RIGHT", lockBtn, "LEFT", -3, 0)
+
+    local exportBtn = CreateCleanButton(headerFrame, "Exp", 30, 18, "Status für AI exportieren", function()
+        ns.ShowModal("EXPORT")
+    end)
+    exportBtn:SetPoint("RIGHT", filterBtn, "LEFT", -3, 0)
+
+    local importBtn = CreateCleanButton(headerFrame, "+", 20, 18, "AI-Liste importieren", function()
+        ns.ShowModal("IMPORT")
+    end)
+    importBtn:SetPoint("RIGHT", exportBtn, "LEFT", -3, 0)
+
+    -- Scrollable task list (clean mousewheel scroll without heavy scrollbar)
+    scrollFrame = CreateFrame("ScrollFrame", nil, mainFrame)
+    scrollFrame:SetPoint("TOPLEFT", headerFrame, "BOTTOMLEFT", PAD, -6)
+    scrollFrame:SetPoint("BOTTOMRIGHT", mainFrame, "BOTTOMRIGHT", -PAD, 6)
+    scrollFrame:EnableMouseWheel(true)
+    scrollFrame:SetScript("OnMouseWheel", function(self, delta)
+        local current = self:GetVerticalScroll()
+        local maxScroll = math.max(0, contentFrame:GetHeight() - self:GetHeight())
+        local nextScroll = math.max(0, math.min(maxScroll, current - (delta * ROW_HEIGHT * 2)))
+        self:SetVerticalScroll(nextScroll)
+    end)
+
+    contentFrame = CreateFrame("Frame", nil, scrollFrame)
+    contentFrame:SetSize(300, 1)
+    scrollFrame:SetScrollChild(contentFrame)
+
+    emptyText = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    emptyText:SetPoint("CENTER", scrollFrame, "CENTER", 0, 0)
+    emptyText:SetTextColor(0.55, 0.58, 0.64)
+    emptyText:SetJustifyH("CENTER")
+
+    if settings.shown == false then
+        mainFrame:Hide()
+    else
+        mainFrame:Show()
+    end
+
+    ns.RefreshUI()
+end
