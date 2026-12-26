@@ -414,7 +414,10 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
                         <TextBlock Text="AITodo" FontSize="18" FontWeight="Bold" Foreground="#38BDF8"/>
                         <TextBlock Text=" Companion" FontSize="18" FontWeight="SemiBold" Foreground="#F1F5F9"/>
                     </StackPanel>
-                    <TextBlock Text="Fresh-Account ATT Run &amp; Gemini Assistant" FontSize="11.5" Foreground="#94A3B8"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Fresh-Account ATT Run &amp; Gemini Assistant" FontSize="11.5" Foreground="#94A3B8"/>
+                        <TextBlock x:Name="TxtAttStatus" Text="" FontSize="11.5" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    </StackPanel>
                 </StackPanel>
 
                 <Grid Grid.Column="1" VerticalAlignment="Center">
@@ -585,6 +588,7 @@ $window = [Windows.Markup.XamlReader]::Load($reader)
 
 # Bind Controls
 $TxtWowPath      = $window.FindName("TxtWowPath")
+$TxtAttStatus    = $window.FindName("TxtAttStatus")
 $BtnBrowse       = $window.FindName("BtnBrowse")
 $CmbAccount      = $window.FindName("CmbAccount")
 $BtnReloadLua    = $window.FindName("BtnReloadLua")
@@ -625,7 +629,48 @@ function Set-Status($msg, $isError = $false) {
     }
 }
 
+function Check-ATTVersion {
+    $testedToc = Join-Path $PSScriptRoot "AITodo\AITodo.toc"
+    $testedVer = ""
+    if (Test-Path $testedToc) {
+        $tocText = [System.IO.File]::ReadAllText($testedToc, [System.Text.Encoding]::UTF8)
+        if ($tocText -match '##\s*X-Tested-ATT-Version:\s*([^\r\n]+)') {
+            $testedVer = $Matches[1].Trim()
+        }
+    }
+
+    if ([string]::IsNullOrWhiteSpace($TxtWowPath.Text)) {
+        $TxtAttStatus.Text = ""
+        return
+    }
+
+    $attToc = Join-Path $TxtWowPath.Text "Interface\AddOns\AllTheThings\AllTheThings.toc"
+    if (-not (Test-Path $attToc)) {
+        $TxtAttStatus.Text = "| ATT nicht gefunden"
+        $TxtAttStatus.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#94A3B8")
+        return
+    }
+
+    $attText = [System.IO.File]::ReadAllText($attToc, [System.Text.Encoding]::UTF8)
+    $attVer = ""
+    if ($attText -match '##\s*Version:\s*([^\r\n]+)') {
+        $attVer = $Matches[1].Trim()
+    }
+
+    if ($testedVer -and $attVer) {
+        if ($attVer -eq $testedVer) {
+            $TxtAttStatus.Text = "| ATT v$attVer (kompatibel)"
+            $TxtAttStatus.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#4ADE80")
+        } else {
+            $TxtAttStatus.Text = "| ATT v$attVer (getestet: v$testedVer!)"
+            $TxtAttStatus.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FACC15")
+            Set-Status "Hinweis: AllTheThings v$attVer weicht von getesteter v$testedVer ab - bitte Integration pruefen!" $true
+        }
+    }
+}
+
 function Refresh-Accounts {
+    Check-ATTVersion
     $CmbAccount.Items.Clear()
     if ([string]::IsNullOrWhiteSpace($TxtWowPath.Text)) {
         Set-Status "Bitte oben deinen WoW _retail_-Ordner ueber '...' auswaehlen."

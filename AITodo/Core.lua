@@ -633,6 +633,13 @@ eventFrame:SetScript("OnEvent", function(_, event)
         end
         ns.RefreshAutoStates()
         ns.RefreshATTZoneDrops()
+        if C_AddOns and C_AddOns.GetAddOnMetadata then
+            local testedVer = C_AddOns.GetAddOnMetadata("AITodo", "X-Tested-ATT-Version")
+            local attVer = C_AddOns.GetAddOnMetadata("AllTheThings", "Version")
+            if testedVer and attVer and testedVer ~= attVer then
+                print(string.format(ns.L.MSG_ATT_VERSION_WARN, attVer, testedVer))
+            end
+        end
         if ns.InitUI then
             ns.InitUI()
         end

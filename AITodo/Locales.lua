@@ -64,6 +64,7 @@ local LOCALES = {
         ZONE_DROPS_EXPORT = "# ATT Zone Drops (%s: %d/%d collected)",
         ZONE_VENDORS_HEADER = "Vendors (%s)",
         ZONE_VENDORS_EXPORT = "# ATT Vendors (%s: %d/%d collected)",
+        MSG_ATT_VERSION_WARN = "|cfffacc15AITodo:|r AllTheThings updated (v%s, tested with v%s). Please verify ATT integration.",
     },
 
     deDE = {
@@ -129,6 +130,7 @@ local LOCALES = {
         ZONE_DROPS_EXPORT = "# ATT Zonen-Drops (%s: %d/%d gesammelt)",
         ZONE_VENDORS_HEADER = "Händler (%s)",
         ZONE_VENDORS_EXPORT = "# ATT Händler (%s: %d/%d gesammelt)",
+        MSG_ATT_VERSION_WARN = "|cfffacc15AITodo:|r AllTheThings wurde aktualisiert (v%s, getestet mit v%s). Bitte Integration prüfen.",
     },
 }
 
