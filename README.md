@@ -2,6 +2,20 @@
 
 Ein schlankes, modernes World of Warcraft (Retail) Addon, mit dem du dir von einer AI Aufgabenlisten (z. B. für einen Fresh-Account AllTheThings-Run) generieren lassen, direkt im Spiel importieren und übersichtlich abhaken kannst.
 
+## Screenshots
+
+| In-Game Tracker & Tooltip | Zonen-Drops & Händler (ATT) |
+| :---: | :---: |
+| ![In-Game Tracker mit Tooltip](docs/todo_item.png) | ![Cleanes Fenster mit ATT Zonen-Drops und Haendlern](docs/Clean.png) |
+
+| In-Game Import | AI-Ausgabe im Web-Chat |
+| :---: | :---: |
+| ![In-Game Import-Fenster](docs/import.png) | ![AI-Antwort als Codeblock](docs/promt.png) |
+
+**Desktop Companion (`AITodoCompanion.ps1`):**
+
+![AITodo Companion Desktop-Tool](docs/Companion%20Tool.png)
+
 ## Features
 - **In-Game Import**: Aufgabenlisten per Copy & Paste direkt im Spiel einfügen (`Ersetzen` oder `Anhängen`)
 - **Auto-Erkennung & Manuelles Abhaken**:
@@ -63,11 +77,19 @@ Mit `AITodoCompanion.bat` (im Hauptordner, neben `AITodo/`) startest du eine mod
 ```text
 WOW_AI_run/
 ├── .gitignore
+├── LICENSE
 ├── README.md
 ├── AITodoCompanion.bat
 ├── AITodoCompanion.ps1
+├── docs/
+│   ├── Clean.png
+│   ├── Companion Tool.png
+│   ├── import.png
+│   ├── promt.png
+│   └── todo_item.png
 └── AITodo/
     ├── AITodo.toc
+    ├── Locales.lua
     ├── Core.lua
     └── UI.lua
 ```
