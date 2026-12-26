@@ -1,11 +1,16 @@
 package-as: AITodo
 
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 move-folders:
   AITodo/AITodo: AITodo
 
 ignore:
   - AITodoCompanion.bat
   - AITodoCompanion.ps1
+  - CHANGELOG.md
   - docs
   - README.md
   - .github
