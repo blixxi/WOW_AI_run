@@ -1,6 +1,8 @@
 # AITodo – WoW Fresh-Account ATT AI Run Tracker
 
-Ein schlankes, modernes World of Warcraft (Retail) Addon, mit dem du dir von einer AI Aufgabenlisten (z. B. für einen Fresh-Account AllTheThings-Run) generieren lassen, direkt im Spiel importieren und übersichtlich abhaken kannst.
+> **English:** A lightweight, modern **World of Warcraft (Retail)** addon + zero-dependency Windows **Companion Tool** (`AITodoCompanion.ps1`) for AI-assisted **AllTheThings (ATT)** fresh-account runs. Paste AI-generated task lists directly in-game, get automatic completion checks (Quests, Achievements, Mounts, Pets, Toys, Transmog, Items), optional **TomTom** / Map-Pin waypoints, live **ATT Zone Drops & Vendors** tracking, and **US/EU region separation**.
+
+> **Deutsch:** Ein schlankes, modernes **World of Warcraft (Retail)** Addon inkl. **Desktop Companion** (`AITodoCompanion.ps1`), mit dem du dir von einer AI Aufgabenlisten (z. B. für einen Fresh-Account AllTheThings-Run) generieren lassen, direkt im Spiel importieren und übersichtlich abhaken kannst.
 
 ## Screenshots
 
