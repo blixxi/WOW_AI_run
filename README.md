@@ -30,6 +30,8 @@ Kopiere den Ordner `AITodo` nach:
 - `/todo export` – Export-Fenster öffnen
 - `/todo clear` – Alle Aufgaben löschen
 - `/todo nav` – Wegpunkt zum nächsten offenen Ziel setzen
+- `/todo run` – Aktuellen Charakter für den ATT-Run ein-/ausschließen (z. B. AH-Twinks ausschließen)
+- `/todo run list` – Alle erfassten Charaktere inkl. Run-Status anzeigen
 - `/todo lang auto|de|en` – Sprache umschalten
 - `/todo reset` – Fensterposition zurücksetzen
 

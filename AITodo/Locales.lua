@@ -56,6 +56,9 @@ local LOCALES = {
         MSG_WP_QUEST = "|cff55ccffAITodo:|r Quest tracked -> %s",
         MSG_WP_NONE = "|cff55ccffAITodo:|r No waypoint/coordinates for this task.",
         MSG_WP_NO_NEXT = "|cff55ccffAITodo:|r No open task with waypoint found.",
+        MSG_RUN_INCLUDED = "|cff55ccffAITodo:|r %s is now included in the Run.",
+        MSG_RUN_EXCLUDED = "|cff55ccffAITodo:|r %s is excluded from the Run.",
+        MSG_RUN_LIST_HEADER = "|cff55ccffAITodo:|r Tracked characters:",
     },
 
     deDE = {
@@ -113,6 +116,9 @@ local LOCALES = {
         MSG_WP_QUEST = "|cff55ccffAITodo:|r Quest verfolgt -> %s",
         MSG_WP_NONE = "|cff55ccffAITodo:|r Keine Koordinaten für diese Aufgabe vorhanden.",
         MSG_WP_NO_NEXT = "|cff55ccffAITodo:|r Keine offene Aufgabe mit Wegpunkt gefunden.",
+        MSG_RUN_INCLUDED = "|cff55ccffAITodo:|r %s gehört jetzt zum Run.",
+        MSG_RUN_EXCLUDED = "|cff55ccffAITodo:|r %s wurde aus dem Run ausgeschlossen.",
+        MSG_RUN_LIST_HEADER = "|cff55ccffAITodo:|r Erfasste Charaktere:",
     },
 }
 

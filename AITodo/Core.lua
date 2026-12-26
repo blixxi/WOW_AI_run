@@ -34,6 +34,9 @@ local function EnsureDB()
     if type(AITodoDB.tasks) ~= "table" then
         AITodoDB.tasks = {}
     end
+    if type(AITodoDB.chars) ~= "table" then
+        AITodoDB.chars = {}
+    end
     if type(AITodoDB.settings) ~= "table" then
         AITodoDB.settings = {}
     end
@@ -384,6 +387,66 @@ function ns.SetNextWaypoint()
     return false
 end
 
+function ns.GetCurrentCharKey()
+    local name = UnitName("player") or "Unknown"
+    local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName()) or "Unknown"
+    return name .. "-" .. realm, name, realm
+end
+
+local function CollectProfessions()
+    local profs = {}
+    if not GetProfessions or not GetProfessionInfo then return profs end
+    local indices = { GetProfessions() }
+    for _, idx in ipairs(indices) do
+        if idx then
+            local profName, _, skillLevel, maxSkillLevel = GetProfessionInfo(idx)
+            if profName then
+                table.insert(profs, string.format("%s (%d/%d)", profName, skillLevel or 0, maxSkillLevel or 0))
+            end
+        end
+    end
+    return profs
+end
+
+function ns.UpdateCurrentCharacter()
+    if not AITodoDB or not AITodoDB.chars then return end
+    local charKey, name, realm = ns.GetCurrentCharKey()
+    local existing = AITodoDB.chars[charKey]
+    local inRun = true
+    if existing and existing.inRun ~= nil then
+        inRun = existing.inRun
+    end
+
+    local className, classFile = UnitClass("player")
+    local raceName = UnitRace("player")
+    local faction = UnitFactionGroup("player")
+    local level = UnitLevel("player") or 1
+    local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player") or nil
+    local zoneName = GetRealZoneText and GetRealZoneText() or ""
+    if zoneName == "" and mapID and C_Map and C_Map.GetMapInfo then
+        local info = C_Map.GetMapInfo(mapID)
+        if info and info.name then
+            zoneName = info.name
+        end
+    end
+
+    AITodoDB.chars[charKey] = {
+        key = charKey,
+        name = name,
+        realm = realm,
+        class = className or "",
+        classFile = classFile or "",
+        race = raceName or "",
+        faction = faction or "",
+        level = level,
+        zone = zoneName,
+        mapID = mapID or 0,
+        professions = CollectProfessions(),
+        inRun = inRun,
+        lastSeen = time and time() or 0,
+    }
+end
+
 -- Event handling with debounce for rapid updates
 local eventFrame = CreateFrame("Frame")
 local pendingRefresh = false
@@ -411,7 +474,16 @@ local TRACKED_EVENTS = {
     "BAG_UPDATE_DELAYED",
 }
 
+local CHAR_EVENTS = {
+    PLAYER_LEVEL_UP = true,
+    ZONE_CHANGED_NEW_AREA = true,
+    SKILL_LINES_CHANGED = true,
+}
+
 for _, ev in ipairs(TRACKED_EVENTS) do
+    eventFrame:RegisterEvent(ev)
+end
+for ev in pairs(CHAR_EVENTS) do
     eventFrame:RegisterEvent(ev)
 end
 
@@ -419,10 +491,17 @@ eventFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         EnsureDB()
         ns.ApplyLocale(AITodoDB.settings.locale)
+        ns.UpdateCurrentCharacter()
+        if type(AITodoDB.pendingImport) == "string" and AITodoDB.pendingImport ~= "" then
+            ns.ImportTasks(AITodoDB.pendingImport, false)
+            AITodoDB.pendingImport = nil
+        end
         ns.RefreshAutoStates()
         if ns.InitUI then
             ns.InitUI()
         end
+    elseif CHAR_EVENTS[event] then
+        ns.UpdateCurrentCharacter()
     else
         ScheduleRefresh()
     end
@@ -444,6 +523,25 @@ SlashCmdList["AITODO"] = function(msg)
         if ns.ResetPosition then ns.ResetPosition() end
     elseif cmd == "nav" then
         ns.SetNextWaypoint()
+    elseif cmd == "run" or cmd:sub(1, 4) == "run " then
+        local arg = Trim(cmd:sub(5))
+        if arg == "list" then
+            print(ns.L.MSG_RUN_LIST_HEADER)
+            for key, info in pairs(AITodoDB.chars or {}) do
+                local mark = info.inRun and "|cff4ade80[Run]|r" or "|cff9ca3af[Skip]|r"
+                print(string.format("  %s %s (Lvl %d %s - %s)", mark, key, info.level or 1, info.class or "", info.zone or ""))
+            end
+        else
+            ns.UpdateCurrentCharacter()
+            local charKey = ns.GetCurrentCharKey()
+            local info = AITodoDB.chars[charKey]
+            info.inRun = not info.inRun
+            if info.inRun then
+                print(string.format(ns.L.MSG_RUN_INCLUDED, charKey))
+            else
+                print(string.format(ns.L.MSG_RUN_EXCLUDED, charKey))
+            end
+        end
     elseif cmd:sub(1, 4) == "lang" then
         local arg = Trim(cmd:sub(5))
         if arg == "auto" or arg == "de" or arg == "en" then
