@@ -169,6 +169,7 @@ function ns.ParseTasks(rawText)
                 -- Strip common list prefixes like "1. ", "1) ", "- ", "* ", "• "
                 clean = Trim(clean:gsub("^%d+[%.%)]%s+", ""))
                 clean = Trim(clean:gsub("^[%-%*]%s+", ""))
+                clean = Trim(clean:gsub("^\226\128\162%s*", ""))
 
                 local preChecked = false
                 local checkChar, restAfterCheck = clean:match("^%[([xX ])%]%s*(.*)")

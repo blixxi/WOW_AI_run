@@ -202,7 +202,7 @@ function Write-PendingImportToLua($filePath, $todoText, $charsState) {
 function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine("Du bist ein WoW Retail AllTheThings (ATT) Fresh-Account Completionist Coach.")
-    [void]$sb.AppendLine("Antworte AUSSCHLIESSLICH mit der Aufgabenliste im exakten AITodo-Format (keine Einleitung, keine Erklaerungen ausserhalb der Liste).")
+    [void]$sb.AppendLine("Antworte AUSSCHLIESSLICH mit der Aufgabenliste in einem ```text Codeblock im exakten AITodo-Format (keine Einleitung, keine Erklaerungen ausserhalb des Codeblocks).")
     [void]$sb.AppendLine("")
     [void]$sb.AppendLine("Erlaubtes Format pro Zeile:")
     [void]$sb.AppendLine("- [Q:QuestID] [WP:MapID:X:Y] Kurzer Titel | Schritt-fuer-Schritt Hinweis (Annahme -> Erfuellung -> Abgabe)")
