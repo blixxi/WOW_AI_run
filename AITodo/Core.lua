@@ -148,6 +148,9 @@ function ns.ParseTasks(rawText)
         return parsed
     end
 
+    -- WoW EditBox escapes literal pipes as "||"
+    rawText = rawText:gsub("||", "|")
+
     for line in rawText:gmatch("[^\r\n]+") do
         local clean = Trim(line)
         if clean ~= "" then
