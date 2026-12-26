@@ -464,6 +464,7 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="72"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Grid.Column="0" Text="WoW _retail_:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,8,0"/>
@@ -484,6 +485,8 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
 
                     <Button x:Name="BtnReloadLua" Grid.Column="7" Content="R" ToolTip="SavedVariables neu laden"
                             Style="{StaticResource BtnSecondary}" Margin="6,0,0,0" Width="34"/>
+                    <Button x:Name="BtnSyncAddon" Grid.Column="8" Content="Sync" ToolTip="AITodo-Ordner nach WoW AddOns kopieren"
+                            Style="{StaticResource BtnPrimary}" Margin="6,0,0,0" Padding="10,6"/>
                 </Grid>
             </Grid>
         </Border>
@@ -638,6 +641,7 @@ $BtnBrowse       = $window.FindName("BtnBrowse")
 $CmbAccount      = $window.FindName("CmbAccount")
 $CmbRegion       = $window.FindName("CmbRegion")
 $BtnReloadLua    = $window.FindName("BtnReloadLua")
+$BtnSyncAddon    = $window.FindName("BtnSyncAddon")
 $BtnGetApiKey    = $window.FindName("BtnGetApiKey")
 $PwdApiKey       = $window.FindName("PwdApiKey")
 $CmbModel        = $window.FindName("CmbModel")
@@ -860,6 +864,27 @@ $CmbRegion.Add_SelectionChanged({
 
 $BtnReloadLua.Add_Click({
     Load-AccountData
+})
+
+$BtnSyncAddon.Add_Click({
+    try {
+        if ([string]::IsNullOrWhiteSpace($TxtWowPath.Text)) {
+            throw "Bitte zuerst oben den WoW _retail_-Ordner waehlen."
+        }
+        $srcDir = Join-Path $PSScriptRoot "AITodo"
+        if (-not (Test-Path $srcDir)) {
+            throw "Quellordner nicht gefunden: $srcDir"
+        }
+        $destDir = Join-Path $TxtWowPath.Text "Interface\AddOns\AITodo"
+        if (-not (Test-Path $destDir)) {
+            New-Item -ItemType Directory -Path $destDir -Force | Out-Null
+        }
+        Copy-Item -Path (Join-Path $srcDir "*") -Destination $destDir -Recurse -Force
+        Check-ATTVersion
+        Set-Status "AITodo synchronisiert! Im Spiel jetzt /reload ausfuehren."
+    } catch {
+        Set-Status "Sync-Fehler: $($_.Exception.Message)" $true
+    }
 })
 
 $BtnGetApiKey.Add_Click({
