@@ -50,6 +50,39 @@ function Save-Config($cfg) {
 }
 
 # --- Lua SavedVariables Parser & Writer ---
+function Get-LuaBracedBlock($text, $openBraceIndex) {
+    $depth = 0
+    $inString = $false
+    $escape = $false
+    for ($i = $openBraceIndex; $i -lt $text.Length; $i++) {
+        $ch = $text[$i]
+        if ($inString) {
+            if ($escape) { $escape = $false }
+            elseif ($ch -eq '\') { $escape = $true }
+            elseif ($ch -eq '"') { $inString = $false }
+            continue
+        }
+        if ($ch -eq '"') { $inString = $true }
+        elseif ($ch -eq '{') { $depth++ }
+        elseif ($ch -eq '}') {
+            $depth--
+            if ($depth -eq 0) {
+                return $text.Substring($openBraceIndex + 1, $i - $openBraceIndex - 1), $i
+            }
+        }
+    }
+    return "", $openBraceIndex
+}
+
+function Get-LuaKeyTableBody($text, $keyName) {
+    $pattern = '\["' + [regex]::Escape($keyName) + '"\]\s*=\s*\{'
+    $m = [regex]::Match($text, $pattern)
+    if (-not $m.Success) { return "" }
+    $openIdx = $m.Index + $m.Length - 1
+    $body, $null = Get-LuaBracedBlock $text $openIdx
+    return $body
+}
+
 function Parse-AITodoLua($filePath) {
     $result = @{
         Chars = @()
@@ -61,13 +94,17 @@ function Parse-AITodoLua($filePath) {
     $raw = [System.IO.File]::ReadAllText($filePath, [System.Text.Encoding]::UTF8)
     $result.Raw = $raw
 
-    # Parse chars block
-    if ($raw -match '\["chars"\]\s*=\s*\{(?s)(.*?)\n\t\},') {
-        $charsBlock = $Matches[1]
-        $charMatches = [regex]::Matches($charsBlock, '\["([^"]+)"\]\s*=\s*\{(?s)(.*?)\n\t\t\},')
-        foreach ($m in $charMatches) {
+    # Parse chars block using brace counting
+    $charsBlock = Get-LuaKeyTableBody $raw "chars"
+    if ($charsBlock) {
+        $pos = 0
+        while ($pos -lt $charsBlock.Length) {
+            $m = [regex]::Match($charsBlock.Substring($pos), '\["([^"]+)"\]\s*=\s*\{')
+            if (-not $m.Success) { break }
             $key = $m.Groups[1].Value
-            $body = $m.Groups[2].Value
+            $openIdx = $pos + $m.Index + $m.Length - 1
+            $body, $endIdx = Get-LuaBracedBlock $charsBlock $openIdx
+            $pos = $endIdx + 1
 
             $name = if ($body -match '\["name"\]\s*=\s*"([^"]*)"') { $Matches[1] } else { $key }
             $realm = if ($body -match '\["realm"\]\s*=\s*"([^"]*)"') { $Matches[1] } else { "" }
@@ -79,8 +116,9 @@ function Parse-AITodoLua($filePath) {
             $inRun = ($body -match '\["inRun"\]\s*=\s*true')
 
             $profs = @()
-            if ($body -match '\["professions"\]\s*=\s*\{(?s)(.*?)\}') {
-                $profMatches = [regex]::Matches($Matches[1], '"([^"]+)"')
+            $profBody = Get-LuaKeyTableBody $body "professions"
+            if ($profBody) {
+                $profMatches = [regex]::Matches($profBody, '"([^"]+)"')
                 foreach ($pm in $profMatches) { $profs += $pm.Groups[1].Value }
             }
 
@@ -99,12 +137,17 @@ function Parse-AITodoLua($filePath) {
         }
     }
 
-    # Parse tasks block
-    if ($raw -match '\["tasks"\]\s*=\s*\{(?s)(.*?)\n\t\},') {
-        $tasksBlock = $Matches[1]
-        $taskMatches = [regex]::Matches($tasksBlock, '\{\s*\n(?s)(.*?)\n\t\t\},')
-        foreach ($tm in $taskMatches) {
-            $body = $tm.Groups[1].Value
+    # Parse tasks block using brace counting
+    $tasksBlock = Get-LuaKeyTableBody $raw "tasks"
+    if ($tasksBlock) {
+        $pos = 0
+        while ($pos -lt $tasksBlock.Length) {
+            $m = [regex]::Match($tasksBlock.Substring($pos), '\{')
+            if (-not $m.Success) { break }
+            $openIdx = $pos + $m.Index
+            $body, $endIdx = Get-LuaBracedBlock $tasksBlock $openIdx
+            $pos = $endIdx + 1
+
             $type = if ($body -match '\["type"\]\s*=\s*"([^"]*)"') { $Matches[1] } else { "MANUAL" }
             $title = if ($body -match '\["title"\]\s*=\s*"([^"]*)"') { $Matches[1] } else { "" }
             $note = if ($body -match '\["note"\]\s*=\s*"([^"]*)"') { $Matches[1] } else { "" }
