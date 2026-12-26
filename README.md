@@ -52,11 +52,20 @@ Formatiere jede Zeile exakt so für mein AITodo-Addon (keine Erklärungen außer
 Optional kannst du Wegpunkte als [WP:MapID:X:Y] (oder @MapID,X,Y) angeben und Gruppen mit "# Überschrift" trennen.
 ```
 
+## Desktop-Tool (AITodo Companion)
+Mit `AITodoCompanion.bat` (im Hauptordner, neben `AITodo/`) startest du eine moderne Windows-GUI (PowerShell WPF, **ohne Installation/Abhängigkeiten**):
+- Wählt deinen WoW `_retail_`-Ordner und deinen gewünschten **Account** (z. B. US-Realm getrennt von EU1/EU2)
+- Zeigt alle erkannten Charaktere (`AITodoDB.chars`) zum **An-/Abhaken für den Run** (z. B. AH-Twinks ausschließen)
+- Sendet Run-Charaktere + aktuellen To-do-Status direkt an die **Gemini API** (oder kopiert den fertigen Prompt für Web-Chats)
+- Übergibt die neue Liste per **Zwischenablage** (`/todo import`) oder schreibt sie (im ausgeloggten Zustand) direkt in `AITodo.lua` (`pendingImport`)
+
 ## Projektstruktur
 ```text
 WOW_AI_run/
 ├── .gitignore
 ├── README.md
+├── AITodoCompanion.bat
+├── AITodoCompanion.ps1
 └── AITodo/
     ├── AITodo.toc
     ├── Core.lua
