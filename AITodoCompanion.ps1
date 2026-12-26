@@ -1,4 +1,4 @@
-﻿Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
 Add-Type -AssemblyName System.Windows.Forms
@@ -210,7 +210,7 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
 [xml]$xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AITodo Companion — WoW ATT Run Assistant"
+        Title="AITodo Companion - WoW ATT Run Assistant"
         Height="720" Width="1040" MinHeight="600" MinWidth="860"
         WindowStartupLocation="CenterScreen"
         Background="#0F1218" Foreground="#F1F5F9"
@@ -329,7 +329,7 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
                     <TextBlock Grid.Column="3" Text="Account:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,8,0"/>
                     <ComboBox x:Name="CmbAccount" Grid.Column="4" VerticalAlignment="Center" Height="28"
                               Background="#0B0E14" Foreground="#0F1218" BorderBrush="#2B3547"/>
-                    <Button x:Name="BtnReloadLua" Grid.Column="5" Content="↻" ToolTip="SavedVariables neu laden"
+                    <Button x:Name="BtnReloadLua" Grid.Column="5" Content="R" ToolTip="SavedVariables neu laden"
                             Style="{StaticResource BtnSecondary}" Margin="6,0,0,0" Width="34"/>
                 </Grid>
             </Grid>
@@ -420,15 +420,15 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
                         <Grid Margin="0,0,0,8">
                             <TextBlock Text="Anfrage an Gemini" FontSize="13.5" FontWeight="SemiBold" Foreground="#38BDF8" VerticalAlignment="Center"/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button x:Name="BtnPresetNext10" Content="Nächste 10 Aufgaben" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnPresetZone" Content="Nächste Zone / Level" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
+                                <Button x:Name="BtnPresetNext10" Content="N&#228;chste 10 Aufgaben" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
+                                <Button x:Name="BtnPresetZone" Content="N&#228;chste Zone / Level" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnPresetProf" Content="Berufe &amp; Erfolge" Style="{StaticResource BtnChip}"/>
                             </StackPanel>
                         </Grid>
 
                         <TextBox x:Name="TxtPrompt" Style="{StaticResource InputBoxStyle}" Height="74"
                                  TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
-                                 Text="Gib mir die nächsten 10 sinnvollen Aufgaben für meinen Fresh-Account ATT-Run."/>
+                                 Text="Gib mir die n&#228;chsten 10 sinnvollen Aufgaben f&#252;r meinen Fresh-Account ATT-Run."/>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
                             <Button x:Name="BtnCopyPrompt" Content="Prompt kopieren (Web-Chat)" Style="{StaticResource BtnSecondary}" Margin="0,0,8,0"/>
@@ -519,7 +519,7 @@ function Set-Status($msg, $isError = $false) {
 function Refresh-Accounts {
     $CmbAccount.Items.Clear()
     if ([string]::IsNullOrWhiteSpace($TxtWowPath.Text)) {
-        Set-Status "Bitte oben deinen WoW _retail_-Ordner über '...' auswählen."
+        Set-Status "Bitte oben deinen WoW _retail_-Ordner ueber '...' auswaehlen."
         return
     }
     $wtfAcc = Join-Path $TxtWowPath.Text "WTF\Account"
@@ -552,8 +552,8 @@ function Load-AccountData {
 
     if (-not (Test-Path $luaPath)) {
         $TxtTaskProgress.Text = "0/0"
-        $TxtTaskSummary.Text = "Noch keine AITodo.lua für '$acc' vorhanden (erst einmal im Spiel /reload ausführen)."
-        Set-Status "Keine AITodo.lua für Account '$acc' gefunden." $true
+        $TxtTaskSummary.Text = "Noch keine AITodo.lua fuer '$acc' vorhanden (erst einmal im Spiel /reload ausfuehren)."
+        Set-Status "Keine AITodo.lua fuer Account '$acc' gefunden." $true
         return
     }
 
@@ -561,7 +561,7 @@ function Load-AccountData {
 
     if ($script:ParsedData.Chars.Count -eq 0) {
         $tb = New-Object System.Windows.Controls.TextBlock
-        $tb.Text = "Noch keine Charaktere erfasst. Im Spiel einmal /reload ausführen."
+        $tb.Text = "Noch keine Charaktere erfasst. Im Spiel einmal /reload ausfuehren."
         $tb.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#94A3B8")
         $tb.TextWrapping = "Wrap"
         $PanelChars.Children.Add($tb) | Out-Null
@@ -575,7 +575,7 @@ function Load-AccountData {
 
             $label = "$($c.Name)-$($c.Realm)  (Lvl $($c.Level) $($c.Class))"
             if ($c.Zone) { $label += "`n  $($c.Zone)" }
-            if ($c.Professions) { $label += " • $($c.Professions)" }
+            if ($c.Professions) { $label += " | $($c.Professions)" }
             $cb.Content = $label
 
             $PanelChars.Children.Add($cb) | Out-Null
@@ -587,7 +587,7 @@ function Load-AccountData {
     $doneTasks = @($realTasks | Where-Object { $_.Done })
     $TxtTaskProgress.Text = "$($doneTasks.Count)/$($realTasks.Count)"
 
-    $openPreview = @($realTasks | Where-Object { -not $_.Done } | Select-Object -First 3 | ForEach-Object { "• $($_.Title)" })
+    $openPreview = @($realTasks | Where-Object { -not $_.Done } | Select-Object -First 3 | ForEach-Object { "- $($_.Title)" })
     if ($openPreview.Count -gt 0) {
         $TxtTaskSummary.Text = ($openPreview -join "`n")
     } elseif ($realTasks.Count -gt 0) {
@@ -620,7 +620,7 @@ function Save-CurrentConfig {
 # Events
 $BtnBrowse.Add_Click({
     $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-    $dlg.Description = "Wähle deinen World of Warcraft\_retail_ Ordner"
+    $dlg.Description = "Waehle deinen World of Warcraft\_retail_ Ordner"
     if ($TxtWowPath.Text -and (Test-Path $TxtWowPath.Text)) { $dlg.SelectedPath = $TxtWowPath.Text }
     if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         $TxtWowPath.Text = $dlg.SelectedPath
@@ -639,13 +639,13 @@ $BtnReloadLua.Add_Click({
 })
 
 $BtnPresetNext10.Add_Click({
-    $TxtPrompt.Text = "Gib mir die nächsten 10 sinnvollen Aufgaben für meinen Fresh-Account ATT-Run."
+    $TxtPrompt.Text = "Gib mir die naechsten 10 sinnvollen Aufgaben fuer meinen Fresh-Account ATT-Run."
 })
 $BtnPresetZone.Add_Click({
-    $TxtPrompt.Text = "Welche Zone oder Questreihe sollte ich als Nächstes angehen, um effizient Level und ATT-Fortschritt zu sammeln? Gib mir 10 konkrete Aufgaben."
+    $TxtPrompt.Text = "Welche Zone oder Questreihe sollte ich als Naechstes angehen, um effizient Level und ATT-Fortschritt zu sammeln? Gib mir 10 konkrete Aufgaben."
 })
 $BtnPresetProf.Add_Click({
-    $TxtPrompt.Text = "Welche Berufe- oder Erfolgs-Schritte stehen mit meinen aktuellen Run-Charakteren als Nächstes an? Gib mir 10 konkrete Aufgaben."
+    $TxtPrompt.Text = "Welche Berufe- oder Erfolgs-Schritte stehen mit meinen aktuellen Run-Charakteren als Naechstes an? Gib mir 10 konkrete Aufgaben."
 })
 
 $BtnCopyPrompt.Add_Click({
@@ -658,17 +658,17 @@ $BtnCopyPrompt.Add_Click({
 $BtnCopyResult.Add_Click({
     if ($TxtResult.Text.Trim() -ne "") {
         [System.Windows.Clipboard]::SetText($TxtResult.Text)
-        Set-Status "Aufgabenliste in Zwischenablage kopiert — im Spiel per /todo import einfügen!"
+        Set-Status "Aufgabenliste in Zwischenablage kopiert - im Spiel per /todo import einfuegen!"
     }
 })
 
 $BtnWriteLua.Add_Click({
     try {
-        if (-not $script:CurrentLuaPath) { throw "Kein Account ausgewählt." }
+        if (-not $script:CurrentLuaPath) { throw "Kein Account ausgewaehlt." }
         Get-SelectedRunChars | Out-Null
         $allChars = @($script:CharCheckBoxes | ForEach-Object { $_.Tag })
         Write-PendingImportToLua $script:CurrentLuaPath $TxtResult.Text $allChars
-        Set-Status "Erfolgreich in AITodo.lua geschrieben! Beim nächsten Einloggen automatisch aktiv."
+        Set-Status "Erfolgreich in AITodo.lua geschrieben! Beim naechsten Einloggen automatisch aktiv."
     } catch {
         Set-Status "Fehler beim Schreiben: $($_.Exception.Message)" $true
     }
@@ -716,7 +716,7 @@ $BtnAskGemini.Add_Click({
     Save-CurrentConfig
     $apiKey = $PwdApiKey.Password.Trim()
     if (-not $apiKey) {
-        Set-Status "Bitte zuerst deinen Gemini API-Key eintragen (oder 'Prompt kopieren' für Web-Chat nutzen)." $true
+        Set-Status "Bitte zuerst deinen Gemini API-Key eintragen (oder 'Prompt kopieren' fuer Web-Chat nutzen)." $true
         return
     }
 
