@@ -6,5 +6,6 @@
 ## SavedVariables: AITodoDB
 ## AddonCompartmentFunc: AITodo_OnAddonCompartmentClick
 
+Locales.lua
 Core.lua
 UI.lua

@@ -31,6 +31,9 @@ local emptyText
 local filterBtn
 local lockBtn
 local collapseBtn
+local closeBtn
+local exportBtn
+local importBtn
 local modalFrame
 
 local rowPool = {}
@@ -51,9 +54,10 @@ local function CreateCleanButton(parent, label, width, height, tooltipText, onCl
     btn:SetScript("OnEnter", function(self)
         self:SetBackdropColor(0.22, 0.25, 0.31, 1)
         self:SetBackdropBorderColor(0.35, 0.75, 0.95, 0.9)
-        if tooltipText then
+        local resolvedTip = type(tooltipText) == "function" and tooltipText() or tooltipText
+        if resolvedTip then
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(tooltipText, 1, 1, 1)
+            GameTooltip:SetText(resolvedTip, 1, 1, 1)
             GameTooltip:Show()
         end
     end)
@@ -157,19 +161,19 @@ local function AcquireRow(index)
 
         local typeLabel = ns.TYPE_LABELS[self.task.type] or self.task.type
         if self.task.refId then
-            GameTooltip:AddDoubleLine("Typ:", string.format("%s (ID: %d)", typeLabel, self.task.refId), 0.6, 0.6, 0.65, 0.9, 0.9, 0.95)
+            GameTooltip:AddDoubleLine(ns.L.TYPE_LABEL, string.format("%s (ID: %d)", typeLabel, self.task.refId), 0.6, 0.6, 0.65, 0.9, 0.9, 0.95)
         else
-            GameTooltip:AddDoubleLine("Typ:", typeLabel, 0.6, 0.6, 0.65, 0.9, 0.9, 0.95)
+            GameTooltip:AddDoubleLine(ns.L.TYPE_LABEL, typeLabel, 0.6, 0.6, 0.65, 0.9, 0.9, 0.95)
         end
 
-        local statusStr = "|cfff87171Offen|r"
+        local statusStr = ns.L.STATUS_OPEN
         if self.task.autoDone then
-            statusStr = "|cff4ade80Erledigt (Auto)|r"
+            statusStr = ns.L.STATUS_DONE_AUTO
         elseif self.task.manualDone then
-            statusStr = "|cff4ade80Erledigt (Manuell)|r"
+            statusStr = ns.L.STATUS_DONE_MANUAL
         end
-        GameTooltip:AddDoubleLine("Status:", statusStr, 0.6, 0.6, 0.65, 1, 1, 1)
-        GameTooltip:AddLine("Linksklick: Abhaken  |  Rechtsklick: Entfernen", 0.45, 0.48, 0.54)
+        GameTooltip:AddDoubleLine(ns.L.STATUS_LABEL, statusStr, 0.6, 0.6, 0.65, 1, 1, 1)
+        GameTooltip:AddLine(ns.L.TOOLTIP_CONTROLS, 0.45, 0.48, 0.54)
         GameTooltip:Show()
     end)
 
@@ -305,9 +309,9 @@ function ns.RefreshUI()
 
     if visibleIndex == 0 then
         if totalCount == 0 then
-            emptyText:SetText("Keine Aufgaben.\nKlicke auf [+] um eine AI-Liste einzufügen.")
+            emptyText:SetText(ns.L.EMPTY_NO_TASKS)
         else
-            emptyText:SetText("Alle Aufgaben erledigt!")
+            emptyText:SetText(ns.L.EMPTY_ALL_DONE)
         end
         emptyText:Show()
     else
@@ -336,7 +340,7 @@ local function CreateModal()
     modalFrame.title:SetPoint("TOPLEFT", modalFrame, "TOPLEFT", 12, -10)
     modalFrame.title:SetTextColor(0.33, 0.80, 1.0)
 
-    local closeX = CreateCleanButton(modalFrame, "×", 20, 20, "Schließen", function()
+    local closeX = CreateCleanButton(modalFrame, "×", 20, 20, function() return ns.L.MODAL_CLOSE end, function()
         modalFrame:Hide()
     end)
     closeX:SetPoint("TOPRIGHT", modalFrame, "TOPRIGHT", -8, -8)
@@ -373,7 +377,7 @@ local function CreateModal()
     modalFrame.hint:SetJustifyH("LEFT")
     modalFrame.hint:SetTextColor(0.55, 0.58, 0.64)
 
-    modalFrame.replaceBtn = CreateCleanButton(modalFrame, "Ersetzen", 90, 24, "Aktuelle Liste ersetzen", function()
+    modalFrame.replaceBtn = CreateCleanButton(modalFrame, ns.L.MODAL_REPLACE, 90, 24, function() return ns.L.MODAL_REPLACE_TIP end, function()
         local count = ns.ImportTasks(eb:GetText(), false)
         if count > 0 then
             modalFrame:Hide()
@@ -381,7 +385,7 @@ local function CreateModal()
     end)
     modalFrame.replaceBtn:SetPoint("BOTTOMLEFT", modalFrame, "BOTTOMLEFT", 12, 10)
 
-    modalFrame.appendBtn = CreateCleanButton(modalFrame, "Anhängen", 90, 24, "An aktuelle Liste anhängen", function()
+    modalFrame.appendBtn = CreateCleanButton(modalFrame, ns.L.MODAL_APPEND, 90, 24, function() return ns.L.MODAL_APPEND_TIP end, function()
         local count = ns.ImportTasks(eb:GetText(), true)
         if count > 0 then
             modalFrame:Hide()
@@ -389,7 +393,7 @@ local function CreateModal()
     end)
     modalFrame.appendBtn:SetPoint("LEFT", modalFrame.replaceBtn, "RIGHT", 8, 0)
 
-    modalFrame.cancelBtn = CreateCleanButton(modalFrame, "Schließen", 90, 24, nil, function()
+    modalFrame.cancelBtn = CreateCleanButton(modalFrame, ns.L.MODAL_CLOSE, 90, 24, nil, function()
         modalFrame:Hide()
     end)
     modalFrame.cancelBtn:SetPoint("BOTTOMRIGHT", modalFrame, "BOTTOMRIGHT", -12, 10)
@@ -399,9 +403,12 @@ end
 
 function ns.ShowModal(mode)
     local modal = CreateModal()
+    modal.replaceBtn.label:SetText(ns.L.MODAL_REPLACE)
+    modal.appendBtn.label:SetText(ns.L.MODAL_APPEND)
+    modal.cancelBtn.label:SetText(ns.L.MODAL_CLOSE)
     if mode == "EXPORT" then
-        modal.title:SetText("Status für AI exportieren")
-        modal.hint:SetText("Text mit Strg+C kopieren und zurück in deine AI einfügen.")
+        modal.title:SetText(ns.L.MODAL_EXPORT_TITLE)
+        modal.hint:SetText(ns.L.MODAL_EXPORT_HINT)
         modal.replaceBtn:Hide()
         modal.appendBtn:Hide()
         modal.editBox:SetText(ns.ExportTasks())
@@ -409,14 +416,19 @@ function ns.ShowModal(mode)
         modal.editBox:SetFocus()
         modal.editBox:HighlightText()
     else
-        modal.title:SetText("AI-Aufgabenliste importieren")
-        modal.hint:SetText("Format: [Q:ID], [A:ID], [M:ID], [P:ID], [T:ID], [TM:ID], [I:ID] Titel | Notiz")
+        modal.title:SetText(ns.L.MODAL_IMPORT_TITLE)
+        modal.hint:SetText(ns.L.MODAL_IMPORT_HINT)
         modal.replaceBtn:Show()
         modal.appendBtn:Show()
         modal.editBox:SetText("")
         modal:Show()
         modal.editBox:SetFocus()
     end
+end
+
+function ns.ApplyUILocale()
+    if filterBtn then filterBtn.label:SetText(ns.L.BTN_FILTER) end
+    if exportBtn then exportBtn.label:SetText(ns.L.BTN_EXPORT) end
 end
 
 function ns.ToggleMainFrame()
@@ -484,35 +496,35 @@ function ns.InitUI()
     progressText:SetPoint("LEFT", titleText, "RIGHT", 6, 0)
 
     -- Header Buttons (right to left)
-    local closeBtn = CreateCleanButton(headerFrame, "×", 20, 18, "Ausblenden (/todo)", function()
+    closeBtn = CreateCleanButton(headerFrame, "×", 20, 18, function() return ns.L.BTN_HIDE_TIP end, function()
         ns.ToggleMainFrame()
     end)
     closeBtn:SetPoint("RIGHT", headerFrame, "RIGHT", -5, 0)
 
-    collapseBtn = CreateCleanButton(headerFrame, "-", 20, 18, "Einklappen / Ausklappen", function()
+    collapseBtn = CreateCleanButton(headerFrame, "-", 20, 18, function() return ns.L.BTN_COLLAPSE_TIP end, function()
         AITodoDB.settings.collapsed = not AITodoDB.settings.collapsed
         ns.RefreshUI()
     end)
     collapseBtn:SetPoint("RIGHT", closeBtn, "LEFT", -3, 0)
 
-    lockBtn = CreateCleanButton(headerFrame, "U", 20, 18, "Position sperren / entsperren", function()
+    lockBtn = CreateCleanButton(headerFrame, "U", 20, 18, function() return ns.L.BTN_LOCK_TIP end, function()
         AITodoDB.settings.locked = not AITodoDB.settings.locked
         ns.RefreshUI()
     end)
     lockBtn:SetPoint("RIGHT", collapseBtn, "LEFT", -3, 0)
 
-    filterBtn = CreateCleanButton(headerFrame, "Offen", 40, 18, "Erledigte Aufgaben ausblenden", function()
+    filterBtn = CreateCleanButton(headerFrame, ns.L.BTN_FILTER, 40, 18, function() return ns.L.BTN_FILTER_TIP end, function()
         AITodoDB.settings.hideCompleted = not AITodoDB.settings.hideCompleted
         ns.RefreshUI()
     end)
     filterBtn:SetPoint("RIGHT", lockBtn, "LEFT", -3, 0)
 
-    local exportBtn = CreateCleanButton(headerFrame, "Exp", 30, 18, "Status für AI exportieren", function()
+    exportBtn = CreateCleanButton(headerFrame, ns.L.BTN_EXPORT, 30, 18, function() return ns.L.BTN_EXPORT_TIP end, function()
         ns.ShowModal("EXPORT")
     end)
     exportBtn:SetPoint("RIGHT", filterBtn, "LEFT", -3, 0)
 
-    local importBtn = CreateCleanButton(headerFrame, "+", 20, 18, "AI-Liste importieren", function()
+    importBtn = CreateCleanButton(headerFrame, "+", 20, 18, function() return ns.L.BTN_IMPORT_TIP end, function()
         ns.ShowModal("IMPORT")
     end)
     importBtn:SetPoint("RIGHT", exportBtn, "LEFT", -3, 0)

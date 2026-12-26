@@ -11,22 +11,12 @@ local VALID_TYPES = {
     I = true,
 }
 
-ns.TYPE_LABELS = {
-    Q = "Quest",
-    A = "Erfolg",
-    M = "Mount",
-    P = "Pet",
-    T = "Toy",
-    TM = "Transmog",
-    I = "Item",
-    MANUAL = "Manuell",
-}
-
 local DEFAULT_SETTINGS = {
     locked = false,
     collapsed = false,
     hideCompleted = false,
     shown = true,
+    locale = "auto",
     width = 330,
     height = 360,
     point = nil,
@@ -244,12 +234,12 @@ end
 
 function ns.ExportTasks()
     if not AITodoDB or not AITodoDB.tasks or #AITodoDB.tasks == 0 then
-        return "# Keine Aufgaben vorhanden"
+        return ns.L.EXPORT_EMPTY
     end
 
     local doneCount, totalCount = ns.GetProgress()
     local lines = {
-        string.format("# AITodo Status (%d/%d erledigt)", doneCount, totalCount),
+        string.format(ns.L.EXPORT_HEADER, doneCount, totalCount),
     }
 
     for _, task in ipairs(AITodoDB.tasks) do
@@ -335,6 +325,7 @@ end
 eventFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         EnsureDB()
+        ns.ApplyLocale(AITodoDB.settings.locale)
         ns.RefreshAutoStates()
         if ns.InitUI then
             ns.InitUI()
@@ -355,9 +346,20 @@ SlashCmdList["AITODO"] = function(msg)
         if ns.ShowModal then ns.ShowModal("EXPORT") end
     elseif cmd == "clear" then
         ns.ClearTasks()
-        print("|cff55ccffAITodo:|r Aufgabenliste geleert.")
+        print(ns.L.MSG_CLEARED)
     elseif cmd == "reset" then
         if ns.ResetPosition then ns.ResetPosition() end
+    elseif cmd:sub(1, 4) == "lang" then
+        local arg = Trim(cmd:sub(5))
+        if arg == "auto" or arg == "de" or arg == "en" then
+            AITodoDB.settings.locale = arg
+            ns.ApplyLocale(arg)
+            if ns.ApplyUILocale then ns.ApplyUILocale() end
+            if ns.RefreshUI then ns.RefreshUI() end
+            print(string.format(ns.L.MSG_LANG_SET, arg))
+        else
+            print(ns.L.MSG_LANG_USAGE)
+        end
     else
         if ns.ToggleMainFrame then ns.ToggleMainFrame() end
     end
