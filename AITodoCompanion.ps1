@@ -399,7 +399,10 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
                 <!-- Gemini Settings -->
                 <Border Grid.Row="0" Style="{StaticResource CardStyle}">
                     <StackPanel>
-                        <TextBlock Text="Gemini API" FontSize="13.5" FontWeight="SemiBold" Foreground="#38BDF8" Margin="0,0,0,8"/>
+                        <Grid Margin="0,0,0,8">
+                            <TextBlock Text="Gemini API" FontSize="13.5" FontWeight="SemiBold" Foreground="#38BDF8" VerticalAlignment="Center"/>
+                            <Button x:Name="BtnGetApiKey" Content="API-Key holen" Style="{StaticResource BtnChip}" HorizontalAlignment="Right" ToolTip="Oeffnet Google AI Studio im Browser"/>
+                        </Grid>
                         <TextBlock Text="API-Key (wird lokal in %APPDATA% gespeichert)" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,4"/>
                         <PasswordBox x:Name="PwdApiKey" Background="#0B0E14" Foreground="#F1F5F9" BorderBrush="#2B3547" BorderThickness="1" Padding="8,5" Margin="0,0,0,8"/>
 
@@ -523,6 +526,7 @@ $TxtWowPath      = $window.FindName("TxtWowPath")
 $BtnBrowse       = $window.FindName("BtnBrowse")
 $CmbAccount      = $window.FindName("CmbAccount")
 $BtnReloadLua    = $window.FindName("BtnReloadLua")
+$BtnGetApiKey    = $window.FindName("BtnGetApiKey")
 $PwdApiKey       = $window.FindName("PwdApiKey")
 $CmbModel        = $window.FindName("CmbModel")
 $PanelChars      = $window.FindName("PanelChars")
@@ -679,6 +683,11 @@ $CmbAccount.Add_SelectionChanged({
 
 $BtnReloadLua.Add_Click({
     Load-AccountData
+})
+
+$BtnGetApiKey.Add_Click({
+    Start-Process "https://aistudio.google.com/apikey"
+    Set-Status "Google AI Studio im Browser geoeffnet."
 })
 
 $BtnPresetNext10.Add_Click({
