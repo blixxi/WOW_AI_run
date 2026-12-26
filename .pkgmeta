@@ -1,0 +1,12 @@
+package-as: AITodo
+
+move-folders:
+  WOW_AI_run/AITodo: AITodo
+
+ignore:
+  - AITodoCompanion.bat
+  - AITodoCompanion.ps1
+  - docs
+  - README.md
+  - .github
+  - .gitignore

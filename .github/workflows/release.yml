@@ -1,0 +1,39 @@
+name: Release AITodo
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Package and upload addon to CurseForge & GitHub
+        uses: BigWigsMods/packager@v2
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Package AITodo Companion ZIP
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          mkdir -p dist/AITodoCompanion
+          cp AITodoCompanion.bat AITodoCompanion.ps1 README.md LICENSE dist/AITodoCompanion/
+          (cd dist && zip -r AITodoCompanion-${{ github.ref_name }}.zip AITodoCompanion)
+
+      - name: Attach Companion ZIP to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" "dist/AITodoCompanion-${{ github.ref_name }}.zip" --clobber
