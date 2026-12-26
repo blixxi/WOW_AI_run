@@ -518,6 +518,10 @@ function Set-Status($msg, $isError = $false) {
 
 function Refresh-Accounts {
     $CmbAccount.Items.Clear()
+    if ([string]::IsNullOrWhiteSpace($TxtWowPath.Text)) {
+        Set-Status "Bitte oben deinen WoW _retail_-Ordner über '...' auswählen."
+        return
+    }
     $wtfAcc = Join-Path $TxtWowPath.Text "WTF\Account"
     if (-not (Test-Path $wtfAcc)) {
         Set-Status "WTF\Account Ordner nicht gefunden unter: $($TxtWowPath.Text)" $true
