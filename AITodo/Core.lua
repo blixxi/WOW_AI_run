@@ -412,7 +412,7 @@ function ns.UpdateCurrentCharacter()
     if not AITodoDB or not AITodoDB.chars then return end
     local charKey, name, realm = ns.GetCurrentCharKey()
     local existing = AITodoDB.chars[charKey]
-    local inRun = true
+    local inRun = false
     if existing and existing.inRun ~= nil then
         inRun = existing.inRun
     end
