@@ -59,6 +59,9 @@ local LOCALES = {
         MSG_RUN_INCLUDED = "|cff55ccffAITodo:|r %s is now included in the Run.",
         MSG_RUN_EXCLUDED = "|cff55ccffAITodo:|r %s is excluded from the Run.",
         MSG_RUN_LIST_HEADER = "|cff55ccffAITodo:|r Tracked characters:",
+        ZONE_DROPS_HEADER = "Zone Drops (%s)",
+        ZONE_DROPS_TIP = "Click: Expand/Collapse  |  Shift-click: Open ATT Mini-List",
+        ZONE_DROPS_EXPORT = "# ATT Zone Drops (%s: %d/%d collected)",
     },
 
     deDE = {
@@ -119,6 +122,9 @@ local LOCALES = {
         MSG_RUN_INCLUDED = "|cff55ccffAITodo:|r %s gehört jetzt zum Run.",
         MSG_RUN_EXCLUDED = "|cff55ccffAITodo:|r %s wurde aus dem Run ausgeschlossen.",
         MSG_RUN_LIST_HEADER = "|cff55ccffAITodo:|r Erfasste Charaktere:",
+        ZONE_DROPS_HEADER = "Zonen-Drops (%s)",
+        ZONE_DROPS_TIP = "Klick: Auf-/Zuklappen  |  Shift-Klick: ATT Mini-List öffnen",
+        ZONE_DROPS_EXPORT = "# ATT Zonen-Drops (%s: %d/%d gesammelt)",
     },
 }
 

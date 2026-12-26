@@ -85,9 +85,10 @@ function Get-LuaKeyTableBody($text, $keyName) {
 
 function Parse-AITodoLua($filePath) {
     $result = @{
-        Chars = @()
-        Tasks = @()
-        Raw   = ""
+        Chars     = @()
+        Tasks     = @()
+        ZoneDrops = $null
+        Raw       = ""
     }
     if (-not (Test-Path $filePath)) { return $result }
 
@@ -162,6 +163,41 @@ function Parse-AITodoLua($filePath) {
                     Note  = $note
                     Done  = $done
                 }
+            }
+        }
+    }
+
+    # Parse zoneDrops block using brace counting
+    $zdBlock = Get-LuaKeyTableBody $raw "zoneDrops"
+    if ($zdBlock) {
+        $zdZone = if ($zdBlock -match '\["zone"\]\s*=\s*"([^"]*)"') { $Matches[1] } else { "" }
+        $zdMapID = if ($zdBlock -match '\["mapID"\]\s*=\s*(\d+)') { [int]$Matches[1] } else { 0 }
+        $zdTotal = if ($zdBlock -match '\["total"\]\s*=\s*(\d+)') { [int]$Matches[1] } else { 0 }
+        $zdCollected = if ($zdBlock -match '\["collected"\]\s*=\s*(\d+)') { [int]$Matches[1] } else { 0 }
+        $zdMissing = @()
+        $missingBody = Get-LuaKeyTableBody $zdBlock "missing"
+        if ($missingBody) {
+            $pos = 0
+            while ($pos -lt $missingBody.Length) {
+                $m = [regex]::Match($missingBody.Substring($pos), '\{')
+                if (-not $m.Success) { break }
+                $openIdx = $pos + $m.Index
+                $mBody, $endIdx = Get-LuaBracedBlock $missingBody $openIdx
+                $pos = $endIdx + 1
+                $mId = if ($mBody -match '\["itemID"\]\s*=\s*(\d+)') { $Matches[1] } else { "" }
+                $mName = if ($mBody -match '\["name"\]\s*=\s*"([^"]*)"') { $Matches[1] } else { "" }
+                if ($mId -and $mName) {
+                    $zdMissing += [PSCustomObject]@{ ItemID = $mId; Name = $mName }
+                }
+            }
+        }
+        if ($zdTotal -gt 0) {
+            $result.ZoneDrops = [PSCustomObject]@{
+                Zone      = $zdZone
+                MapID     = $zdMapID
+                Total     = $zdTotal
+                Collected = $zdCollected
+                Missing   = $zdMissing
             }
         }
     }
@@ -243,6 +279,16 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
         }
     }
     [void]$sb.AppendLine("")
+    if ($parsedData.ZoneDrops -and $parsedData.ZoneDrops.Total -gt 0) {
+        $zd = $parsedData.ZoneDrops
+        [void]$sb.AppendLine("=== ATT ZONEN-DROPS ($($zd.Zone) / MapID $($zd.MapID): $($zd.Collected)/$($zd.Total) gesammelt) ===")
+        $limit = [Math]::Min($zd.Missing.Count, 20)
+        for ($i = 0; $i -lt $limit; $i++) {
+            $mi = $zd.Missing[$i]
+            [void]$sb.AppendLine("- [TM:$($mi.ItemID)] $($mi.Name)")
+        }
+        [void]$sb.AppendLine("")
+    }
     [void]$sb.AppendLine("=== ANFRAGE ===")
     [void]$sb.AppendLine($userRequest)
 
@@ -635,12 +681,17 @@ function Load-AccountData {
     $TxtTaskProgress.Text = "$($doneTasks.Count)/$($realTasks.Count)"
 
     $openPreview = @($realTasks | Where-Object { -not $_.Done } | Select-Object -First 3 | ForEach-Object { "- $($_.Title)" })
+    $zdLine = ""
+    if ($script:ParsedData.ZoneDrops) {
+        $zd = $script:ParsedData.ZoneDrops
+        $zdLine = "`nATT Zonen-Drops ($($zd.Zone)): $($zd.Collected)/$($zd.Total)"
+    }
     if ($openPreview.Count -gt 0) {
-        $TxtTaskSummary.Text = ($openPreview -join "`n")
+        $TxtTaskSummary.Text = ($openPreview -join "`n") + $zdLine
     } elseif ($realTasks.Count -gt 0) {
-        $TxtTaskSummary.Text = "Alle aktuellen Aufgaben erledigt!"
+        $TxtTaskSummary.Text = "Alle aktuellen Aufgaben erledigt!" + $zdLine
     } else {
-        $TxtTaskSummary.Text = "Aktuell keine Aufgaben im Tracker."
+        $TxtTaskSummary.Text = "Aktuell keine Aufgaben im Tracker." + $zdLine
     }
 
     Set-Status "Geladen: $luaPath ($($script:ParsedData.Chars.Count) Chars, $($realTasks.Count) Aufgaben)"

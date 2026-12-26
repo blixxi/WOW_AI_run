@@ -149,7 +149,17 @@ local function AcquireRow(index)
     row.divider:SetColorTexture(0.33, 0.80, 1.0, 0.25)
 
     row:SetScript("OnEnter", function(self)
-        if not self.task or self.task.type == "HEADER" then return end
+        if not self.task then return end
+        if self.task.type == "ZONE_HEADER" then
+            self.bg:SetColorTexture(1, 1, 1, 0.06)
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine(self.task.title, 0.33, 0.80, 1.0)
+            GameTooltip:AddLine(ns.L.ZONE_DROPS_TIP, 0.65, 0.70, 0.78)
+            GameTooltip:Show()
+            return
+        end
+        if self.task.type == "HEADER" then return end
         self.bg:SetColorTexture(1, 1, 1, 0.06)
 
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -165,6 +175,11 @@ local function AcquireRow(index)
             GameTooltip:AddDoubleLine(ns.L.TYPE_LABEL, string.format("%s (ID: %d)", typeLabel, self.task.refId), 0.6, 0.6, 0.65, 0.9, 0.9, 0.95)
         else
             GameTooltip:AddDoubleLine(ns.L.TYPE_LABEL, typeLabel, 0.6, 0.6, 0.65, 0.9, 0.9, 0.95)
+        end
+
+        if self.task.type == "ZONE_ITEM" then
+            GameTooltip:Show()
+            return
         end
 
         local statusStr = ns.L.STATUS_OPEN
@@ -190,7 +205,19 @@ local function AcquireRow(index)
     end)
 
     row:SetScript("OnClick", function(self, button)
-        if not self.taskIndex or not self.task or self.task.type == "HEADER" then return end
+        if not self.task then return end
+        if self.task.type == "ZONE_HEADER" then
+            if button == "LeftButton" then
+                if IsShiftKeyDown() and AllTheThings and AllTheThings.ToggleMiniListForCurrentZone then
+                    AllTheThings.ToggleMiniListForCurrentZone(self.task.mapID)
+                else
+                    AITodoDB.settings.showZoneDrops = not AITodoDB.settings.showZoneDrops
+                    ns.RefreshUI()
+                end
+            end
+            return
+        end
+        if not self.taskIndex or self.task.type == "HEADER" or self.task.type == "ZONE_ITEM" then return end
         if button == "LeftButton" then
             if IsShiftKeyDown() then
                 ns.SetTaskWaypoint(self.taskIndex)
@@ -313,6 +340,59 @@ function ns.RefreshUI()
 
             row:Show()
             yOffset = yOffset + ROW_HEIGHT
+        end
+    end
+
+    -- Standing ATT Zone Drops section
+    local zd = AITodoDB.zoneDrops
+    if zd and (zd.total or 0) > 0 then
+        visibleIndex = visibleIndex + 1
+        local zRow = AcquireRow(visibleIndex)
+        local arrow = settings.showZoneDrops and "[-]" or "[+]"
+        local countColor = (zd.collected == zd.total) and "|cff4ade80" or "|cff55ccff"
+        local headerLabel = string.format("%s %s: %s%d/%d|r", arrow, string.format(ns.L.ZONE_DROPS_HEADER, zd.zone or ""), countColor, zd.collected or 0, zd.total or 0)
+
+        zRow.taskIndex = nil
+        zRow.task = { type = "ZONE_HEADER", title = headerLabel, mapID = zd.mapID }
+        zRow:ClearAllPoints()
+        zRow:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 0, -yOffset)
+        zRow:SetPoint("TOPRIGHT", contentFrame, "TOPRIGHT", 0, -yOffset)
+        zRow.check:Hide()
+        zRow.badge:SetText("")
+        zRow.badge:SetWidth(1)
+        zRow.text:ClearAllPoints()
+        zRow.text:SetPoint("LEFT", zRow, "LEFT", 4, 0)
+        zRow.text:SetPoint("RIGHT", zRow, "RIGHT", -4, 0)
+        zRow.text:SetText(headerLabel)
+        zRow.text:SetTextColor(0.33, 0.80, 1.0)
+        zRow.divider:Show()
+        zRow:Show()
+        yOffset = yOffset + ROW_HEIGHT
+
+        if settings.showZoneDrops and zd.missing then
+            for _, item in ipairs(zd.missing) do
+                visibleIndex = visibleIndex + 1
+                local iRow = AcquireRow(visibleIndex)
+                iRow.taskIndex = nil
+                iRow.task = { type = "ZONE_ITEM", title = item.name, refId = item.itemID }
+                iRow:ClearAllPoints()
+                iRow:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 0, -yOffset)
+                iRow:SetPoint("TOPRIGHT", contentFrame, "TOPRIGHT", 0, -yOffset)
+                iRow.check:Hide()
+                iRow.divider:Hide()
+
+                local c = TYPE_COLORS.TM
+                iRow.badge:SetText("ATT")
+                iRow.badge:SetTextColor(c[1], c[2], c[3], 0.95)
+                iRow.badge:SetWidth(24)
+                iRow.text:ClearAllPoints()
+                iRow.text:SetPoint("LEFT", iRow.badge, "RIGHT", 4, 0)
+                iRow.text:SetPoint("RIGHT", iRow, "RIGHT", -6, 0)
+                iRow.text:SetText(item.name)
+                iRow.text:SetTextColor(0.88, 0.90, 0.94)
+                iRow:Show()
+                yOffset = yOffset + ROW_HEIGHT
+            end
         end
     end
 
