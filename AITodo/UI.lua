@@ -210,8 +210,8 @@ local function AcquireRow(index)
             if button == "LeftButton" then
                 if IsShiftKeyDown() and AllTheThings and AllTheThings.ToggleMiniListForCurrentZone then
                     AllTheThings.ToggleMiniListForCurrentZone(self.task.mapID)
-                else
-                    AITodoDB.settings.showZoneDrops = not AITodoDB.settings.showZoneDrops
+                elseif self.task.settingKey then
+                    AITodoDB.settings[self.task.settingKey] = not AITodoDB.settings[self.task.settingKey]
                     ns.RefreshUI()
                 end
             end
@@ -343,17 +343,18 @@ function ns.RefreshUI()
         end
     end
 
-    -- Standing ATT Zone Drops section
-    local zd = AITodoDB.zoneDrops
-    if zd and (zd.total or 0) > 0 then
+    -- Standing ATT Zone Drops & Vendors sections
+    local function RenderATTSection(attData, headerFmt, settingKey)
+        if not attData or (attData.total or 0) <= 0 then return end
         visibleIndex = visibleIndex + 1
         local zRow = AcquireRow(visibleIndex)
-        local arrow = settings.showZoneDrops and "[-]" or "[+]"
-        local countColor = (zd.collected == zd.total) and "|cff4ade80" or "|cff55ccff"
-        local headerLabel = string.format("%s %s: %s%d/%d|r", arrow, string.format(ns.L.ZONE_DROPS_HEADER, zd.zone or ""), countColor, zd.collected or 0, zd.total or 0)
+        local isExpanded = settings[settingKey] == true
+        local arrow = isExpanded and "[-]" or "[+]"
+        local countColor = (attData.collected == attData.total) and "|cff4ade80" or "|cff55ccff"
+        local headerLabel = string.format("%s %s: %s%d/%d|r", arrow, string.format(headerFmt, attData.zone or ""), countColor, attData.collected or 0, attData.total or 0)
 
         zRow.taskIndex = nil
-        zRow.task = { type = "ZONE_HEADER", title = headerLabel, mapID = zd.mapID }
+        zRow.task = { type = "ZONE_HEADER", title = headerLabel, mapID = attData.mapID, settingKey = settingKey }
         zRow:ClearAllPoints()
         zRow:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 0, -yOffset)
         zRow:SetPoint("TOPRIGHT", contentFrame, "TOPRIGHT", 0, -yOffset)
@@ -369,8 +370,8 @@ function ns.RefreshUI()
         zRow:Show()
         yOffset = yOffset + ROW_HEIGHT
 
-        if settings.showZoneDrops and zd.missing then
-            for _, item in ipairs(zd.missing) do
+        if isExpanded and attData.missing then
+            for _, item in ipairs(attData.missing) do
                 visibleIndex = visibleIndex + 1
                 local iRow = AcquireRow(visibleIndex)
                 iRow.taskIndex = nil
@@ -395,6 +396,9 @@ function ns.RefreshUI()
             end
         end
     end
+
+    RenderATTSection(AITodoDB.zoneDrops, ns.L.ZONE_DROPS_HEADER, "showZoneDrops")
+    RenderATTSection(AITodoDB.zoneVendors, ns.L.ZONE_VENDORS_HEADER, "showZoneVendors")
 
     contentFrame:SetHeight(math.max(1, yOffset))
 

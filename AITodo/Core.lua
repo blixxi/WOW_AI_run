@@ -16,6 +16,7 @@ local DEFAULT_SETTINGS = {
     collapsed = false,
     hideCompleted = false,
     showZoneDrops = false,
+    showZoneVendors = false,
     shown = true,
     locale = "auto",
     width = 345,
@@ -40,6 +41,9 @@ local function EnsureDB()
     end
     if type(AITodoDB.zoneDrops) ~= "table" then
         AITodoDB.zoneDrops = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
+    end
+    if type(AITodoDB.zoneVendors) ~= "table" then
+        AITodoDB.zoneVendors = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
     end
     if type(AITodoDB.settings) ~= "table" then
         AITodoDB.settings = {}
@@ -286,16 +290,20 @@ function ns.ExportTasks()
         end
     end
 
-    if AITodoDB.zoneDrops and (AITodoDB.zoneDrops.total or 0) > 0 then
-        local zd = AITodoDB.zoneDrops
-        table.insert(lines, "")
-        table.insert(lines, string.format(ns.L.ZONE_DROPS_EXPORT, zd.zone or "", zd.collected or 0, zd.total or 0))
-        local limit = math.min(#(zd.missing or {}), 15)
-        for i = 1, limit do
-            local m = zd.missing[i]
-            table.insert(lines, string.format("- [ ] [TM:%d] %s", m.itemID, m.name))
+    local function AppendATTExport(attData, headerFmt)
+        if attData and (attData.total or 0) > 0 then
+            table.insert(lines, "")
+            table.insert(lines, string.format(headerFmt, attData.zone or "", attData.collected or 0, attData.total or 0))
+            local limit = math.min(#(attData.missing or {}), 15)
+            for i = 1, limit do
+                local m = attData.missing[i]
+                table.insert(lines, string.format("- [ ] [TM:%d] %s", m.itemID, m.name))
+            end
         end
     end
+
+    AppendATTExport(AITodoDB.zoneDrops, ns.L.ZONE_DROPS_EXPORT)
+    AppendATTExport(AITodoDB.zoneVendors, ns.L.ZONE_VENDORS_EXPORT)
 
     return table.concat(lines, "\n")
 end
@@ -489,44 +497,20 @@ local function CollectZoneDropItems(group, seen, outItems)
     end
 end
 
-function ns.RefreshATTZoneDrops()
-    if not AITodoDB then return end
-    if not AllTheThings or not AllTheThings.SearchForField or not AllTheThings.HeaderConstants then
-        AITodoDB.zoneDrops = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
-        return
+local function ScanATTHeaderCategory(mapGroups, mapID, zoneName, headerID)
+    if not headerID then
+        return { mapID = mapID, zone = zoneName, total = 0, collected = 0, missing = {} }
     end
 
-    local zoneDropsHeaderID = AllTheThings.HeaderConstants.ZONE_DROPS
-    if not zoneDropsHeaderID then return end
-
-    local mapID = AllTheThings.CurrentMapID
-        or (C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
-    if not mapID or mapID == 0 then return end
-
-    local zoneName = ""
-    if C_Map and C_Map.GetMapInfo then
-        local info = C_Map.GetMapInfo(mapID)
-        if info and info.name then zoneName = info.name end
-    end
-    if zoneName == "" and GetRealZoneText then
-        zoneName = GetRealZoneText() or ""
-    end
-
-    local ok, mapGroups = pcall(AllTheThings.SearchForField, "mapID", mapID)
-    if not ok or type(mapGroups) ~= "table" then
-        AITodoDB.zoneDrops = { mapID = mapID, zone = zoneName, total = 0, collected = 0, missing = {} }
-        return
-    end
-
-    local zdGroups = {}
+    local catGroups = {}
     for _, mg in ipairs(mapGroups) do
-        CollectZoneDropGroups(mg, zoneDropsHeaderID, zdGroups)
+        CollectZoneDropGroups(mg, headerID, catGroups)
     end
 
     local seen = {}
     local items = {}
-    for _, zdg in ipairs(zdGroups) do
-        CollectZoneDropItems(zdg, seen, items)
+    for _, cg in ipairs(catGroups) do
+        CollectZoneDropItems(cg, seen, items)
     end
 
     local total = #items
@@ -555,13 +539,45 @@ function ns.RefreshATTZoneDrops()
         end
     end
 
-    AITodoDB.zoneDrops = {
+    return {
         mapID = mapID,
         zone = zoneName,
         total = total,
         collected = collected,
         missing = missing,
     }
+end
+
+function ns.RefreshATTZoneDrops()
+    if not AITodoDB then return end
+    if not AllTheThings or not AllTheThings.SearchForField or not AllTheThings.HeaderConstants then
+        AITodoDB.zoneDrops = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
+        AITodoDB.zoneVendors = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
+        return
+    end
+
+    local mapID = AllTheThings.CurrentMapID
+        or (C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
+    if not mapID or mapID == 0 then return end
+
+    local zoneName = ""
+    if C_Map and C_Map.GetMapInfo then
+        local info = C_Map.GetMapInfo(mapID)
+        if info and info.name then zoneName = info.name end
+    end
+    if zoneName == "" and GetRealZoneText then
+        zoneName = GetRealZoneText() or ""
+    end
+
+    local ok, mapGroups = pcall(AllTheThings.SearchForField, "mapID", mapID)
+    if not ok or type(mapGroups) ~= "table" then
+        AITodoDB.zoneDrops = { mapID = mapID, zone = zoneName, total = 0, collected = 0, missing = {} }
+        AITodoDB.zoneVendors = { mapID = mapID, zone = zoneName, total = 0, collected = 0, missing = {} }
+        return
+    end
+
+    AITodoDB.zoneDrops = ScanATTHeaderCategory(mapGroups, mapID, zoneName, AllTheThings.HeaderConstants.ZONE_DROPS)
+    AITodoDB.zoneVendors = ScanATTHeaderCategory(mapGroups, mapID, zoneName, AllTheThings.HeaderConstants.VENDORS)
 end
 
 -- Event handling with debounce for rapid updates

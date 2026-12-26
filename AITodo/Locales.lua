@@ -62,6 +62,8 @@ local LOCALES = {
         ZONE_DROPS_HEADER = "Zone Drops (%s)",
         ZONE_DROPS_TIP = "Click: Expand/Collapse  |  Shift-click: Open ATT Mini-List",
         ZONE_DROPS_EXPORT = "# ATT Zone Drops (%s: %d/%d collected)",
+        ZONE_VENDORS_HEADER = "Vendors (%s)",
+        ZONE_VENDORS_EXPORT = "# ATT Vendors (%s: %d/%d collected)",
     },
 
     deDE = {
@@ -125,6 +127,8 @@ local LOCALES = {
         ZONE_DROPS_HEADER = "Zonen-Drops (%s)",
         ZONE_DROPS_TIP = "Klick: Auf-/Zuklappen  |  Shift-Klick: ATT Mini-List öffnen",
         ZONE_DROPS_EXPORT = "# ATT Zonen-Drops (%s: %d/%d gesammelt)",
+        ZONE_VENDORS_HEADER = "Händler (%s)",
+        ZONE_VENDORS_EXPORT = "# ATT Händler (%s: %d/%d gesammelt)",
     },
 }
 
