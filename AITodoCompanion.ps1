@@ -432,7 +432,7 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
                             <Button x:Name="BtnCopyPrompt" Content="Prompt kopieren (Web-Chat)" Style="{StaticResource BtnSecondary}" Margin="0,0,8,0"/>
-                            <Button x:Name="BtnAskGemini" Content="✦ Mit Gemini generieren" Style="{StaticResource BtnPrimary}"/>
+                            <Button x:Name="BtnAskGemini" Content="* Mit Gemini generieren" Style="{StaticResource BtnPrimary}"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -685,7 +685,7 @@ $script:PollTimer.Add_Tick({
     if ($script:ActiveTask -and $script:ActiveTask.IsCompleted) {
         $script:PollTimer.Stop()
         $BtnAskGemini.IsEnabled = $true
-        $BtnAskGemini.Content = "✦ Mit Gemini generieren"
+        $BtnAskGemini.Content = "* Mit Gemini generieren"
 
         try {
             $resp = $script:ActiveTask.GetAwaiter().GetResult()
@@ -740,7 +740,7 @@ $BtnAskGemini.Add_Click({
     $req.Content = New-Object System.Net.Http.StringContent($payload, [System.Text.Encoding]::UTF8, "application/json")
 
     $BtnAskGemini.IsEnabled = $false
-    $BtnAskGemini.Content = "⏳ Gemini denkt nach..."
+    $BtnAskGemini.Content = "... Gemini denkt nach"
     Set-Status "Sende Anfrage an $model ..."
 
     $script:ActiveTask = $script:HttpClient.SendAsync($req)
