@@ -1,81 +1,84 @@
 # AITodo – WoW Fresh-Account ATT AI Run Tracker
 
-> **English:** A lightweight, modern **World of Warcraft (Retail)** addon + zero-dependency Windows **Companion Tool** (`AITodoCompanion.ps1`) for AI-assisted **AllTheThings (ATT)** fresh-account runs. Paste AI-generated task lists directly in-game, get automatic completion checks (Quests, Achievements, Mounts, Pets, Toys, Transmog, Items), optional **TomTom** / Map-Pin waypoints, live **ATT Zone Drops & Vendors** tracking, and **US/EU region separation**.
+A lightweight, modern **World of Warcraft (Retail)** addon + zero-dependency Windows **Companion Tool** (`AITodoCompanion.ps1`) for AI-assisted **AllTheThings (ATT)** completionist runs. Paste AI-generated task lists directly in-game, get automatic completion checks, optional **TomTom** / Map-Pin waypoints, live **ATT Zone Drops & Vendors** tracking, and **US/EU region separation**.
 
-> **Deutsch:** Ein schlankes, modernes **World of Warcraft (Retail)** Addon inkl. **Desktop Companion** (`AITodoCompanion.ps1`), mit dem du dir von einer AI Aufgabenlisten (z. B. für einen Fresh-Account AllTheThings-Run) generieren lassen, direkt im Spiel importieren und übersichtlich abhaken kannst.
+> **Languages:** Supports **English (`enUS`)** and **German (`deDE`)** automatically via `GetLocale()`, or manually via `/todo lang auto|en|de`.
 
 ## Screenshots
 
-| In-Game Tracker & Tooltip | Zonen-Drops & Händler (ATT) |
+| In-Game Tracker & Tooltip | ATT Zone Drops & Vendors |
 | :---: | :---: |
-| ![In-Game Tracker mit Tooltip](docs/todo_item.png) | ![Cleanes Fenster mit ATT Zonen-Drops und Haendlern](docs/Clean.png) |
+| ![In-Game Tracker with Tooltip](docs/todo_item.png) | ![Clean Window with ATT Zone Drops and Vendors](docs/Clean.png) |
 
-| In-Game Import | AI-Ausgabe im Web-Chat |
+| In-Game Import | AI Output Codeblock |
 | :---: | :---: |
-| ![In-Game Import-Fenster](docs/import.png) | ![AI-Antwort als Codeblock](docs/promt.png) |
+| ![In-Game Import Modal](docs/import.png) | ![AI Output as Codeblock](docs/promt.png) |
 
 **Desktop Companion (`AITodoCompanion.ps1`):**
 
-![AITodo Companion Desktop-Tool](docs/Companion%20Tool.png)
+![AITodo Companion Desktop Tool](docs/Companion%20Tool.png)
 
 ## Features
-- **In-Game Import**: Aufgabenlisten per Copy & Paste direkt im Spiel einfügen (`Ersetzen` oder `Anhängen`)
-- **Auto-Erkennung & Manuelles Abhaken**:
+- **In-Game Import (`+`)**: Paste AI-generated task lists directly inside WoW (`Replace` or `Append`).
+- **Auto-Completion & Manual Check-Off**:
   - Quests (`[Q:QuestID]`)
-  - Achievements / Erfolge (`[A:AchievementID]`)
-  - Mounts (`[M:MountID]` oder SpellID)
+  - Achievements (`[A:AchievementID]`)
+  - Mounts (`[M:MountID]` or SpellID)
   - Pets (`[P:SpeciesID]`)
   - Toys (`[T:ItemID]`)
   - Transmog (`[TM:ItemID]`)
-  - Items in Tasche/Bank (`[I:ItemID]`)
-  - Manuelle Aufgaben ohne ID (Klick zum Abhaken)
-- **Cleanes UI**: Dunkles, aufgeräumtes Fenster mit Fortschrittszähler (`3/10`), Filter für erledigte Aufgaben (`Offen`), Positionssperre (`L`/`U`), Einklappen (`-`) und Mausrad-Scrollen
-- **TomTom & Wegpunkt-Navigation (`Nav` / Shift-Klick)**: Setzt per Klick auf `Nav` (nächstes offenes Ziel) oder `Shift+Linksklick` auf eine Zeile einen TomTom-Pfeil (mit Blizzard-Kartenpin-Fallback). Unterstützt `[WP:MapID:X:Y]` / `@MapID,X,Y` sowie aktives Quest-Tracking.
-- **AI-Export (`Exp`)**: Aktuellen Fortschritt mit einem Klick zurück an die AI kopieren
+  - Bag/Bank Items (`[I:ItemID]`)
+  - Manual tasks without an ID (click to toggle)
+- **TomTom & Waypoint Navigation (`Nav` / Shift-Click)**: Sets a TomTom arrow (with Blizzard Map-Pin fallback) for the next open task or any clicked row. Supports `[WP:MapID:X:Y]` / `@MapID,X,Y` and active quest tracking.
+- **ATT Integration (Zone Drops & Vendors)**: Reads missing Zone Drops (`ZONE_DROPS`) and Vendors (`VENDORS`) for your current zone directly from **AllTheThings**, displays collapsible standing rows, and includes missing items in AI exports.
+- **US / EU Region Separation**: Automatically separates characters, tasks, and ATT zone data by region (`GetCurrentRegionName()`), even if Battle.net shares a `WTF\Account` folder across regions.
+- **Clean Dark UI**: Compact, draggable, collapsible, with completed-task filter (`Open`), position lock (`L`/`U`), and smooth mousewheel scrolling.
+- **AI Status Export (`Exp`)**: Copy your current progress back to your AI in one click.
 
 ## Installation
-Kopiere den Ordner `AITodo` nach:
+Copy the `AITodo` folder into your WoW Retail AddOns directory:
 ```text
-<WoW-Ordner>\_retail_\Interface\AddOns\AITodo
-```
-*(Optional per Symlink/Junction auf dieses Repository verlinken, damit Änderungen sofort im Spiel landen.)*
-
-## Slash-Befehle
-- `/todo` oder `/aitodo` – Fenster ein-/ausblenden (auch über das Addon-Compartment an der Minimap)
-- `/todo import` – Import-Fenster öffnen
-- `/todo export` – Export-Fenster öffnen
-- `/todo clear` – Alle Aufgaben löschen
-- `/todo nav` – Wegpunkt zum nächsten offenen Ziel setzen
-- `/todo run` – Aktuellen Charakter für den ATT-Run ein-/ausschließen (z. B. AH-Twinks ausschließen)
-- `/todo run list` – Alle erfassten Charaktere inkl. Run-Status anzeigen
-- `/todo lang auto|de|en` – Sprache umschalten
-- `/todo reset` – Fensterposition zurücksetzen
-
-## AI-Prompt-Vorlage
-Kopiere diesen Prompt in deine AI (z. B. ChatGPT, Claude, Gemini), um direkt kompatible Listen zu erhalten:
-
-```text
-Gib mir die nächsten 10 Aufgaben für meinen WoW Retail Fresh-Account AllTheThings-Run.
-Formatiere jede Zeile exakt so für mein AITodo-Addon (keine Erklärungen außerhalb der Liste):
-- [Q:QuestID] Kurzer Titel | Optionaler Hinweis/Zone
-- [A:AchievementID] Kurzer Titel | Optionaler Hinweis
-- [M:MountID] Mount-Name | Quelle
-- [P:SpeciesID] Pet-Name | Quelle
-- [T:ItemID] Toy-Name | Quelle
-- [TM:ItemID] Transmog-Name | Quelle
-- [I:ItemID] Item-Name | Quelle
-- Manuelle Aufgabe ohne ID | Optionaler Hinweis
-Optional kannst du Wegpunkte als [WP:MapID:X:Y] (oder @MapID,X,Y) angeben und Gruppen mit "# Überschrift" trennen.
+<WoW-Folder>\_retail_\Interface\AddOns\AITodo
 ```
 
-## Desktop-Tool (AITodo Companion)
-Mit `AITodoCompanion.bat` (im Hauptordner, neben `AITodo/`) startest du eine moderne Windows-GUI (PowerShell WPF, **ohne Installation/Abhängigkeiten**):
-- Wählt deinen WoW `_retail_`-Ordner und deinen gewünschten **Account** (z. B. US-Realm getrennt von EU1/EU2)
-- Zeigt alle erkannten Charaktere (`AITodoDB.chars`) zum **An-/Abhaken für den Run** (z. B. AH-Twinks ausschließen)
-- Sendet Run-Charaktere + aktuellen To-do-Status direkt an die **Gemini API** (oder kopiert den fertigen Prompt für Web-Chats)
-- Übergibt die neue Liste per **Zwischenablage** (`/todo import`) oder schreibt sie (im ausgeloggten Zustand) direkt in `AITodo.lua` (`pendingImport`)
+## Slash Commands
+- `/todo` or `/aitodo` – Toggle tracker window (also available in the Addon Compartment)
+- `/todo help` – Show all commands and mouse shortcuts in chat
+- `/todo import` – Open import modal
+- `/todo export` – Open export modal
+- `/todo nav` – Set waypoint to next open task
+- `/todo run` – Include / exclude current character in the Run (e.g. skip AH bank alts)
+- `/todo run list` – List all tracked characters and their Run status
+- `/todo lang auto|en|de` – Switch addon language
+- `/todo clear` – Clear current task list
+- `/todo reset` – Reset window position
 
-## Projektstruktur
+## Desktop Companion (`AITodoCompanion.bat` / `.ps1`)
+Run `AITodoCompanion.bat` (located next to `AITodo/`) for a modern Windows PowerShell WPF GUI with **zero external dependencies**:
+- **Account & Region Selector:** Pick your `_retail_` folder, `WTF\Account` folder, and Region (`US` / `EU` / `All`).
+- **Run Characters (`AITodoDB.chars`):** Check/uncheck which characters belong to your Run so AH alts stay excluded.
+- **Gemini API & Web-Chat Support:** Connect your own Gemini API key (stored locally in `%APPDATA%\AITodoCompanion\config.json`) or use **Copy Prompt (Web-Chat)** for any AI chat.
+- **1-Click Addon Sync (`Sync`):** Copies `AITodo/` to your configured `_retail_\Interface\AddOns\AITodo` folder and checks your installed ATT version against `X-Tested-ATT-Version`.
+- **In-Game Handoff:** Copy the generated list to clipboard (`/todo import`) or write directly to `AITodo.lua` (`pendingImportByRegion`) while logged out.
+
+## AI Prompt Template
+If you want to prompt any AI manually without the Companion, use this template:
+
+```text
+Give me the next 10 tasks for my WoW Retail fresh-account AllTheThings run.
+Format every line inside a ```text codeblock in exact AITodo format (no extra text outside the codeblock):
+- [Q:QuestID] [WP:MapID:X:Y] Short Title | Step-by-step hint (Accept -> Complete -> Turn in)
+- [A:AchievementID] Short Title | Hint
+- [M:MountID] Mount Name | Source
+- [P:SpeciesID] Pet Name | Source
+- [T:ItemID] Toy Name | Source
+- [TM:ItemID] Transmog Name | Source
+- [I:ItemID] Item Name | Source
+- Manual task without ID | Optional hint
+You can separate sections with "# Header". [WP:MapID:X:Y] is optional.
+```
+
+## Project Structure
 ```text
 WOW_AI_run/
 ├── .gitignore
