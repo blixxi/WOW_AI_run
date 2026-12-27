@@ -1,6 +1,7 @@
-"""AITodo Companion (Python + pywebview) entry point."""
+"""AITodo Companion (Python + pywebview) with integrated AI Agent WebView."""
 from __future__ import annotations
 
+import json
 import re
 import sys
 import webbrowser
@@ -10,7 +11,7 @@ from typing import Any
 import requests
 import webview
 
-from factions import FACTIONS_BY_EXPANSION, load_config, save_config
+from factions import CONFIG_DIR, FACTIONS_BY_EXPANSION, load_config, save_config
 from lua_io import (
     check_att_version,
     parse_aitodo_lua,
@@ -29,10 +30,13 @@ else:
     REPO_ROOT = BASE_DIR.parent
     UI_PATH = BASE_DIR / "ui" / "index.html"
 
+WEBVIEW_PROFILE = CONFIG_DIR / "webview_profile"
+
 
 class CompanionApi:
     def __init__(self) -> None:
         self._window: webview.Window | None = None
+        self._agent_window: webview.Window | None = None
         self.config = load_config()
         self.parsed_data: dict[str, Any] = {
             "chars": [],
@@ -41,8 +45,9 @@ class CompanionApi:
             "zoneVendors": None,
         }
 
-    def set_window(self, window: webview.Window) -> None:
-        self._window = window
+    def set_windows(self, main_window: webview.Window, agent_window: webview.Window) -> None:
+        self._window = main_window
+        self._agent_window = agent_window
 
     def get_initial_state(self) -> dict[str, Any]:
         accounts = self._scan_accounts(self.config.get("WowRetailPath", ""))
@@ -62,6 +67,93 @@ class CompanionApi:
             "attStatus": att_status,
             "data": data,
         }
+
+    def switch_agent_url(self, url: str) -> bool:
+        self.config["AgentProvider"] = url
+        save_config(self.config)
+        if self._agent_window:
+            self._agent_window.load_url(url)
+            self._agent_window.show()
+        return True
+
+    def focus_agent_window(self) -> bool:
+        if self._agent_window:
+            self._agent_window.show()
+        return True
+
+    def send_prompt_to_webview(
+        self,
+        selected_char_keys: list[str],
+        user_request: str,
+        target_tab: str,
+        faction_focus: str,
+        rep_standing: str,
+    ) -> dict[str, Any]:
+        prompt = self.build_prompt(selected_char_keys, user_request, target_tab, faction_focus, rep_standing)
+        if not self._agent_window:
+            return {"ok": False, "injected": False, "prompt": prompt, "message": "Agent-WebView nicht verfügbar (Prompt in Zwischenablage)."}
+
+        self._agent_window.show()
+        js_prompt = json.dumps(prompt)
+        js = f"""
+        (function() {{
+            const text = {js_prompt};
+            const selectors = [
+                'rich-textarea div[contenteditable="true"]',
+                '#prompt-textarea',
+                'div[contenteditable="true"][role="textbox"]',
+                'div[contenteditable="true"]',
+                'textarea'
+            ];
+            let el = null;
+            for (const sel of selectors) {{
+                const candidate = document.querySelector(sel);
+                if (candidate) {{ el = candidate; break; }}
+            }}
+            if (!el) return false;
+            el.focus();
+            if (el.tagName === 'TEXTAREA') {{
+                el.value = text;
+                el.dispatchEvent(new Event('input', {{ bubbles: true }}));
+            }} else {{
+                document.execCommand('selectAll', false, null);
+                document.execCommand('insertText', false, text);
+            }}
+            return true;
+        }})();
+        """
+        try:
+            injected = bool(self._agent_window.evaluate_js(js))
+            if injected:
+                return {"ok": True, "injected": True, "prompt": prompt, "message": "Prompt direkt in den WebView-Chat eingefügt!"}
+            return {"ok": True, "injected": False, "prompt": prompt, "message": "Eingabefeld nicht gefunden — Prompt in Zwischenablage kopiert (Strg+V)."}
+        except Exception:
+            return {"ok": True, "injected": False, "prompt": prompt, "message": "Prompt in Zwischenablage kopiert (Strg+V im WebView)."}
+
+    def pull_codeblock_from_webview(self) -> dict[str, Any]:
+        if not self._agent_window:
+            return {"ok": False, "message": "Agent-WebView nicht verfügbar."}
+
+        js = """
+        (function() {
+            const blocks = Array.from(document.querySelectorAll('pre code, code-block pre, pre'));
+            for (let i = blocks.length - 1; i >= 0; i--) {
+                const txt = (blocks[i].innerText || blocks[i].textContent || '').trim();
+                if (txt.length > 0 && (txt.includes('[') || txt.includes('#'))) {
+                    return txt;
+                }
+            }
+            return '';
+        })();
+        """
+        try:
+            text = self._agent_window.evaluate_js(js)
+            if text and str(text).strip():
+                clean = str(text).strip()
+                return {"ok": True, "text": clean, "message": "Letzten Codeblock aus dem Agenten-WebView übernommen!"}
+            return {"ok": False, "message": "Kein passender Codeblock im WebView gefunden."}
+        except Exception as exc:
+            return {"ok": False, "message": f"Auslesen fehlgeschlagen: {exc}"}
 
     def browse_wow_folder(self) -> dict[str, Any]:
         if not self._window:
@@ -111,15 +203,6 @@ class CompanionApi:
             "data": data,
         }
 
-    def save_settings(self, api_key: str, model: str, wow_path: str, account: str, region: str) -> bool:
-        self.config["ApiKey"] = api_key
-        self.config["Model"] = model
-        self.config["WowRetailPath"] = wow_path
-        self.config["SelectedAccount"] = account
-        self.config["SelectedRegion"] = region
-        save_config(self.config)
-        return True
-
     def open_api_key_page(self) -> bool:
         webbrowser.open("https://aistudio.google.com/apikey")
         return True
@@ -162,7 +245,7 @@ class CompanionApi:
     ) -> dict[str, Any]:
         key = api_key.strip()
         if not key:
-            return {"ok": False, "message": "Bitte zuerst deinen Gemini API-Key eintragen (oder 'Prompt kopieren' für Web-Chat nutzen)."}
+            return {"ok": False, "message": "Bitte zuerst einen Gemini API-Key eintragen."}
 
         self.config["ApiKey"] = key
         self.config["Model"] = model
@@ -246,18 +329,34 @@ def main() -> None:
     if not UI_PATH.exists():
         print(f"UI not found: {UI_PATH}", file=sys.stderr)
         sys.exit(1)
+
+    WEBVIEW_PROFILE.mkdir(parents=True, exist_ok=True)
     api = CompanionApi()
-    window = webview.create_window(
-        title="AITodo Companion (Python Alpha) — WoW ATT Run Assistant",
+    agent_url = api.config.get("AgentProvider", "https://gemini.google.com/app")
+
+    main_win = webview.create_window(
+        title="AITodo Companion (Alpha)",
         url=UI_PATH.as_uri(),
         js_api=api,
-        width=1100,
-        height=740,
-        min_size=(880, 620),
+        x=60,
+        y=50,
+        width=540,
+        height=800,
+        min_size=(460, 620),
         background_color="#0F1218",
     )
-    api.set_window(window)
-    webview.start(debug=False)
+    agent_win = webview.create_window(
+        title="AI Agent — WebView",
+        url=agent_url,
+        x=608,
+        y=50,
+        width=840,
+        height=800,
+        min_size=(480, 600),
+        background_color="#0F1218",
+    )
+    api.set_windows(main_win, agent_win)
+    webview.start(private_mode=False, storage_path=str(WEBVIEW_PROFILE), debug=False)
 
 
 if __name__ == "__main__":

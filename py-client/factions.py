@@ -63,6 +63,7 @@ def load_config() -> dict[str, Any]:
         "WowRetailPath": "",
         "SelectedAccount": "",
         "SelectedRegion": "US",
+        "AgentProvider": "https://gemini.google.com/app",
         "ApiKey": "",
         "Model": "gemini-flash-latest",
     }

@@ -27,55 +27,45 @@
       background: var(--bg);
       color: var(--text);
       font-family: "Segoe UI", system-ui, sans-serif;
-      font-size: 13px;
+      font-size: 12.5px;
       height: 100vh;
       display: flex;
       flex-direction: column;
-      padding: 14px;
-      gap: 12px;
-      overflow: hidden;
+      padding: 12px;
+      gap: 10px;
+      overflow-y: auto;
     }
 
     .card {
       background: var(--card);
       border: 1px solid var(--card-border);
       border-radius: 8px;
-      padding: 12px 14px;
+      padding: 10px 12px;
     }
 
-    .topbar {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
+    .row { display: flex; align-items: center; gap: 6px; }
+    .between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .grow { flex: 1; min-width: 0; }
+    .wrap { flex-wrap: wrap; }
 
-    .brand { min-width: 240px; }
-    .brand-title { font-size: 18px; font-weight: 700; }
+    .brand-title { font-size: 16px; font-weight: 700; }
     .brand-title span { color: var(--accent); }
-    .brand-sub { font-size: 11.5px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+    .brand-sub { font-size: 11px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
 
     .att-ok { color: var(--green); font-weight: 600; }
     .att-warn { color: var(--yellow); font-weight: 600; }
     .att-muted { color: var(--muted); }
 
-    .top-controls {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .label-muted { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .label-muted { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
 
     input, select, textarea {
       background: var(--input-bg);
       color: var(--text);
       border: 1px solid var(--input-border);
       border-radius: 5px;
-      padding: 6px 8px;
+      padding: 5px 7px;
       font-family: inherit;
-      font-size: 12.5px;
+      font-size: 12px;
       outline: none;
     }
     input:focus, select:focus, textarea:focus { border-color: var(--accent); }
@@ -85,8 +75,8 @@
       color: #e2e8f0;
       border: 1px solid #334155;
       border-radius: 6px;
-      padding: 6px 12px;
-      font-size: 12.5px;
+      padding: 5px 10px;
+      font-size: 12px;
       cursor: pointer;
       transition: all 0.12s ease;
       white-space: nowrap;
@@ -104,220 +94,187 @@
 
     .btn-chip {
       background: #131822;
-      padding: 4px 9px;
-      font-size: 11.5px;
+      padding: 3px 8px;
+      font-size: 11px;
     }
 
-    .main-grid {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-columns: 340px 1fr;
-      gap: 12px;
-    }
+    .card-title { font-size: 13px; font-weight: 600; color: var(--accent); }
 
-    .left-col, .right-col {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      min-height: 0;
-    }
-
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-      gap: 8px;
-    }
-
-    .card-title { font-size: 13.5px; font-weight: 600; color: var(--accent); }
-
-    .chars-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
     .chars-list {
-      flex: 1;
+      max-height: 120px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding-right: 4px;
+      gap: 6px;
+      margin-top: 6px;
     }
 
     .char-item {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
-      padding: 6px 8px;
+      gap: 7px;
+      padding: 5px 7px;
       background: #111620;
       border: 1px solid #202736;
-      border-radius: 6px;
+      border-radius: 5px;
       cursor: pointer;
     }
     .char-item:hover { border-color: #334155; }
-    .char-item input { margin-top: 3px; accent-color: var(--accent); }
-    .char-name { font-weight: 600; font-size: 12.5px; }
-    .char-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .char-item input { margin-top: 2px; accent-color: var(--accent); }
+    .char-name { font-weight: 600; font-size: 12px; }
+    .char-meta { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
 
-    .row { display: flex; align-items: center; gap: 8px; }
-    .grow { flex: 1; min-width: 0; }
+    .hidden { display: none !important; }
 
-    .daily-bar {
-      display: none;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .daily-bar.visible { display: flex; }
-
-    .result-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
     .result-box {
-      flex: 1;
       width: 100%;
-      resize: none;
+      height: 150px;
+      resize: vertical;
       font-family: Consolas, "Cascadia Code", monospace;
-      font-size: 12px;
-      line-height: 1.45;
+      font-size: 11.5px;
+      line-height: 1.4;
     }
 
-    .actions-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
-    .actions-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; }
-
-    .status-bar { font-size: 11.5px; color: var(--muted); padding-left: 4px; }
+    .status-bar { font-size: 11px; color: var(--muted); padding: 0 2px; }
     .status-bar.error { color: var(--red); }
 
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #2c3547; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #3e4a63; }
   </style>
 </head>
 <body>
-  <!-- Top Bar -->
-  <div class="card topbar">
-    <div class="brand">
-      <div class="brand-title"><span>AITodo</span> Companion <span style="font-size:11px;font-weight:500;color:#94a3b8;">(Py Alpha)</span></div>
-      <div class="brand-sub">
-        <span>Fresh-Account ATT Run Assistant</span>
-        <span id="attBadge"></span>
+  <!-- Header & Agent Controls -->
+  <div class="card">
+    <div class="between" style="margin-bottom:8px;">
+      <div>
+        <div class="brand-title"><span>AITodo</span> Companion <span style="font-size:10.5px;font-weight:500;color:#94a3b8;">(WebView Alpha)</span></div>
+        <div class="brand-sub">
+          <span id="attBadge"></span>
+        </div>
+      </div>
+      <div class="row">
+        <span class="label-muted">Agent:</span>
+        <select id="cmbAgent" style="width:105px;">
+          <option value="https://gemini.google.com/app">Gemini</option>
+          <option value="https://chatgpt.com/">ChatGPT</option>
+          <option value="https://claude.ai/">Claude</option>
+        </select>
+        <button id="btnToggleApi" class="btn btn-chip" title="Optionalen API-Key Modus ein-/ausblenden">API-Modus</button>
+        <button id="btnSync" class="btn btn-primary" title="AITodo-Ordner nach WoW AddOns kopieren">Sync</button>
       </div>
     </div>
-    <div class="top-controls">
-      <span class="label-muted">WoW _retail_:</span>
+
+    <div class="row" style="margin-bottom:6px;">
+      <span class="label-muted">WoW:</span>
       <input id="txtWowPath" class="grow" type="text" placeholder="C:\World of Warcraft\_retail_" />
       <button id="btnBrowse" class="btn">...</button>
+    </div>
+
+    <div class="row">
       <span class="label-muted">Account:</span>
-      <select id="cmbAccount" style="width:140px;"></select>
+      <select id="cmbAccount" class="grow"></select>
       <span class="label-muted">Region:</span>
-      <select id="cmbRegion" style="width:72px;">
+      <select id="cmbRegion" style="width:66px;">
         <option value="US">US</option>
         <option value="EU">EU</option>
         <option value="Alle">Alle</option>
       </select>
       <button id="btnReload" class="btn" title="SavedVariables neu laden">R</button>
-      <button id="btnSync" class="btn btn-primary" title="AITodo-Ordner nach WoW AddOns kopieren">Sync</button>
     </div>
   </div>
 
-  <!-- Main Grid -->
-  <div class="main-grid">
-    <!-- Left Column -->
-    <div class="left-col">
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">Gemini API</div>
-          <button id="btnApiKey" class="btn btn-chip">API-Key holen</button>
-        </div>
-        <div class="label-muted" style="margin-bottom:4px;">API-Key (lokal in %APPDATA%)</div>
-        <input id="pwdApiKey" type="password" style="width:100%;margin-bottom:8px;" />
-        <div class="row">
-          <span class="label-muted">Modell:</span>
-          <select id="cmbModel" class="grow">
-            <option value="gemini-flash-latest">gemini-flash-latest</option>
-            <option value="gemini-pro-latest">gemini-pro-latest</option>
-            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro</option>
-          </select>
-        </div>
-      </div>
+  <!-- Optional API Section (hidden by default) -->
+  <div id="apiCard" class="card hidden">
+    <div class="between" style="margin-bottom:6px;">
+      <div class="card-title">Gemini API (Optional)</div>
+      <button id="btnApiKey" class="btn btn-chip">API-Key holen</button>
+    </div>
+    <div class="row" style="margin-bottom:6px;">
+      <input id="pwdApiKey" class="grow" type="password" placeholder="API-Key (lokal in %APPDATA%)" />
+      <select id="cmbModel" style="width:145px;">
+        <option value="gemini-flash-latest">gemini-flash-latest</option>
+        <option value="gemini-pro-latest">gemini-pro-latest</option>
+        <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+        <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+      </select>
+    </div>
+    <div class="row" style="justify-content:flex-end;">
+      <button id="btnAskGemini" class="btn btn-primary">* Über API generieren</button>
+    </div>
+  </div>
 
-      <div class="card chars-card">
-        <div class="card-title" style="margin-bottom:2px;">Run-Charaktere (AITodoDB.chars)</div>
-        <div class="label-muted" style="margin-bottom:8px;white-space:normal;">Nur angehakte Chars gehen an die AI (AH-Twinks abhaken).</div>
-        <div id="charsList" class="chars-list"></div>
-      </div>
+  <!-- Run Characters & Status -->
+  <div class="card">
+    <div class="between">
+      <div class="card-title">Run-Charaktere &amp; Status</div>
+      <div id="txtProgress" style="font-weight:600;color:var(--green);">0/0</div>
+    </div>
+    <div id="charsList" class="chars-list"></div>
+    <div id="txtSummary" class="label-muted" style="margin-top:6px;white-space:pre-line;line-height:1.35;">Keine SavedVariables geladen.</div>
+  </div>
 
-      <div class="card">
-        <div class="card-header" style="margin-bottom:4px;">
-          <div class="card-title">In-Game Status</div>
-          <div id="txtProgress" style="font-weight:600;color:var(--green);">0/0</div>
-        </div>
-        <div id="txtSummary" class="label-muted" style="white-space:pre-line;line-height:1.4;">Keine SavedVariables geladen.</div>
+  <!-- Prompt & WebView Bridge -->
+  <div class="card">
+    <div class="between wrap" style="margin-bottom:6px;">
+      <div class="row wrap" style="gap:4px;">
+        <button id="btnPresetNext10" class="btn btn-chip">Nächste 10</button>
+        <button id="btnPresetZone" class="btn btn-chip">Zone</button>
+        <button id="btnPresetDaily" class="btn btn-chip">Daily / Weekly</button>
+        <button id="btnPresetProf" class="btn btn-chip">Berufe</button>
+      </div>
+      <div class="row">
+        <span class="label-muted">Tab:</span>
+        <select id="cmbTargetTab" style="width:78px;padding:3px 6px;">
+          <option value="RUN">RUN</option>
+          <option value="DAILY">DAILY</option>
+          <option value="WEEKLY">WEEKLY</option>
+        </select>
       </div>
     </div>
 
-    <!-- Right Column -->
-    <div class="right-col">
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">Anfrage an Gemini</div>
-          <div class="row" style="gap:6px;">
-            <button id="btnPresetNext10" class="btn btn-chip">Nächste 10</button>
-            <button id="btnPresetZone" class="btn btn-chip">Zone</button>
-            <button id="btnPresetDaily" class="btn btn-chip">Daily / Weekly</button>
-            <button id="btnPresetProf" class="btn btn-chip">Berufe</button>
-            <span class="label-muted" style="margin-left:4px;">Tab:</span>
-            <select id="cmbTargetTab" style="width:82px;padding:3px 6px;">
-              <option value="RUN">RUN</option>
-              <option value="DAILY">DAILY</option>
-              <option value="WEEKLY">WEEKLY</option>
-            </select>
-          </div>
-        </div>
+    <div id="dailyBar" class="row wrap hidden" style="margin-bottom:6px;">
+      <select id="cmbExpansion" style="width:82px;">
+        <option value="Alle">Alle</option>
+        <option value="Classic">Classic</option>
+        <option value="TBC">TBC</option>
+        <option value="WotLK">WotLK</option>
+      </select>
+      <select id="cmbFaction" class="grow"></select>
+      <select id="cmbStanding" style="width:110px;">
+        <option value="Auto (aus WoW)">Auto (WoW)</option>
+        <option value="Hasserfuellt">Hasserfüllt</option>
+        <option value="Feindselig">Feindselig</option>
+        <option value="Unfreundlich">Unfreundlich</option>
+        <option value="Neutral">Neutral</option>
+        <option value="Freundlich">Freundlich</option>
+        <option value="Wohlwollend">Wohlwollend</option>
+        <option value="Respektvoll">Respektvoll</option>
+        <option value="Ehrfuerchtig">Ehrfürchtig</option>
+      </select>
+    </div>
 
-        <div id="dailyBar" class="daily-bar">
-          <span class="label-muted">Erweiterung:</span>
-          <select id="cmbExpansion" style="width:95px;">
-            <option value="Alle">Alle</option>
-            <option value="Classic">Classic</option>
-            <option value="TBC">TBC</option>
-            <option value="WotLK">WotLK</option>
-          </select>
-          <span class="label-muted">Fraktion:</span>
-          <select id="cmbFaction" class="grow"></select>
-          <span class="label-muted">Ruf:</span>
-          <select id="cmbStanding" style="width:120px;">
-            <option value="Auto (aus WoW)">Auto (aus WoW)</option>
-            <option value="Hasserfuellt">Hasserfüllt</option>
-            <option value="Feindselig">Feindselig</option>
-            <option value="Unfreundlich">Unfreundlich</option>
-            <option value="Neutral">Neutral</option>
-            <option value="Freundlich">Freundlich</option>
-            <option value="Wohlwollend">Wohlwollend</option>
-            <option value="Respektvoll">Respektvoll</option>
-            <option value="Ehrfuerchtig">Ehrfürchtig</option>
-          </select>
-        </div>
+    <textarea id="txtPrompt" rows="3" style="width:100%;resize:vertical;">Gib mir die nächsten 10 sinnvollen Aufgaben für meinen Fresh-Account ATT-Run.</textarea>
 
-        <textarea id="txtPrompt" rows="3" style="width:100%;resize:vertical;">Gib mir die nächsten 10 sinnvollen Aufgaben für meinen Fresh-Account ATT-Run.</textarea>
-
-        <div class="actions-end">
-          <button id="btnCopyPrompt" class="btn">Prompt kopieren (Web-Chat)</button>
-          <button id="btnAskGemini" class="btn btn-primary">* Mit Gemini generieren</button>
-        </div>
-      </div>
-
-      <div class="card result-card">
-        <div class="card-title" style="margin-bottom:8px;">Ergebnis (AITodo Import-Format)</div>
-        <textarea id="txtResult" class="result-box" spellcheck="false"></textarea>
-        <div class="actions-between">
-          <span class="label-muted" style="white-space:normal;max-width:380px;">Hinweis: Direktes Schreiben in AITodo.lua nur nutzen, wenn du ausgeloggt / in der Charakterauswahl bist.</span>
-          <div class="row">
-            <button id="btnCopyResult" class="btn">In Zwischenablage</button>
-            <button id="btnWriteLua" class="btn btn-primary">In AITodo.lua schreiben</button>
-          </div>
-        </div>
+    <div class="between" style="margin-top:8px;">
+      <button id="btnCopyPrompt" class="btn">Prompt kopieren</button>
+      <div class="row">
+        <button id="btnSendWebView" class="btn btn-primary">Prompt &rarr; WebView</button>
+        <button id="btnPullWebView" class="btn" title="Letzten Codeblock aus dem WebView holen">&larr; Antwort holen</button>
       </div>
     </div>
+  </div>
+
+  <!-- Result & Export to WoW -->
+  <div class="card">
+    <div class="between" style="margin-bottom:6px;">
+      <div class="card-title">Ergebnis (AITodo Import-Format)</div>
+      <div class="row">
+        <button id="btnCopyResult" class="btn">In Zwischenablage</button>
+        <button id="btnWriteLua" class="btn btn-primary">In AITodo.lua schreiben</button>
+      </div>
+    </div>
+    <textarea id="txtResult" class="result-box" spellcheck="false" placeholder="Hier erscheint die Liste aus dem Agenten-WebView..."></textarea>
   </div>
 
   <div id="statusBar" class="status-bar">Bereit.</div>
@@ -334,8 +291,8 @@
 
     function renderAttStatus(att) {
       const badge = el("attBadge");
-      if (!att || !att.text) { badge.textContent = ""; badge.className = ""; return; }
-      badge.textContent = "| " + att.text;
+      if (!att || !att.text) { badge.textContent = "Fresh-Account ATT Assistant"; badge.className = ""; return; }
+      badge.textContent = att.text;
       badge.className = att.status === "ok" ? "att-ok" : (att.status === "warn" ? "att-warn" : "att-muted");
     }
 
@@ -388,13 +345,11 @@
       const doneTasks = realTasks.filter((t) => t.done);
       el("txtProgress").textContent = `${doneTasks.length}/${realTasks.length}`;
 
-      const openLines = realTasks.filter((t) => !t.done).slice(0, 3).map((t) => `• ${t.title}`);
       const extra = [];
       if (data.zoneDrops) extra.push(`ATT Zonen-Drops (${data.zoneDrops.zone}): ${data.zoneDrops.collected}/${data.zoneDrops.total}`);
       if (data.zoneVendors) extra.push(`ATT Händler (${data.zoneVendors.zone}): ${data.zoneVendors.collected}/${data.zoneVendors.total}`);
-      const baseText = openLines.length ? openLines.join("\n") : (realTasks.length ? "Alle aktuellen Aufgaben erledigt!" : "Aktuell keine Aufgaben im Tracker.");
-      el("txtSummary").textContent = extra.length ? `${baseText}\n${extra.join("\n")}` : baseText;
-      setStatus(`Geladen: ${data.luaPath} (${data.chars.length} Chars, ${realTasks.length} Aufgaben)`);
+      el("txtSummary").textContent = extra.length ? extra.join("  |  ") : `${realTasks.length} Aufgaben geladen.`;
+      setStatus(`Geladen: ${data.chars.length} Chars, ${realTasks.length} Aufgaben`);
     }
 
     function refreshFactions() {
@@ -419,7 +374,7 @@
 
     function updateDailyBar() {
       const tab = el("cmbTargetTab").value;
-      el("dailyBar").classList.toggle("visible", tab === "DAILY" || tab === "WEEKLY");
+      el("dailyBar").classList.toggle("hidden", !(tab === "DAILY" || tab === "WEEKLY"));
     }
 
     function getSelectedCharKeys() {
@@ -440,11 +395,20 @@
       el("pwdApiKey").value = init.config.ApiKey || "";
       el("cmbModel").value = init.config.Model || "gemini-flash-latest";
       el("cmbRegion").value = init.config.SelectedRegion || "US";
+      el("cmbAgent").value = init.config.AgentProvider || "https://gemini.google.com/app";
       renderAccounts(init.accounts || [], init.config.SelectedAccount || "");
       renderAttStatus(init.attStatus);
       refreshFactions();
       updateDailyBar();
       renderData(init.data);
+    });
+
+    el("cmbAgent").addEventListener("change", () => {
+      window.pywebview.api.switch_agent_url(el("cmbAgent").value);
+    });
+
+    el("btnToggleApi").addEventListener("click", () => {
+      el("apiCard").classList.toggle("hidden");
     });
 
     el("btnBrowse").addEventListener("click", async () => {
@@ -502,13 +466,35 @@
         el("cmbStanding").value
       );
       await navigator.clipboard.writeText(prompt);
-      setStatus("Kompletter AI-Prompt (inkl. Run-Chars & Status) in Zwischenablage kopiert!");
+      setStatus("Prompt in Zwischenablage kopiert!");
+    });
+
+    el("btnSendWebView").addEventListener("click", async () => {
+      const res = await window.pywebview.api.send_prompt_to_webview(
+        getSelectedCharKeys(),
+        el("txtPrompt").value,
+        el("cmbTargetTab").value,
+        el("cmbFaction").value,
+        el("cmbStanding").value
+      );
+      if (res.prompt) {
+        try { await navigator.clipboard.writeText(res.prompt); } catch {}
+      }
+      setStatus(res.message, !res.ok);
+    });
+
+    el("btnPullWebView").addEventListener("click", async () => {
+      const res = await window.pywebview.api.pull_codeblock_from_webview();
+      if (res.ok) {
+        el("txtResult").value = res.text;
+      }
+      setStatus(res.message, !res.ok);
     });
 
     el("btnAskGemini").addEventListener("click", async () => {
       const btn = el("btnAskGemini");
       btn.disabled = true;
-      btn.textContent = "⏳ Gemini denkt nach...";
+      btn.textContent = "⏳ Läuft...";
       setStatus(`Sende Anfrage an ${el("cmbModel").value} ...`);
       const res = await window.pywebview.api.ask_gemini(
         el("pwdApiKey").value,
@@ -520,10 +506,10 @@
         el("cmbStanding").value
       );
       btn.disabled = false;
-      btn.textContent = "* Mit Gemini generieren";
+      btn.textContent = "* Über API generieren";
       if (res.ok) {
         el("txtResult").value = res.text;
-        setStatus("Neue Aufgabenliste von Gemini erhalten!");
+        setStatus("Neue Aufgabenliste über API erhalten!");
       } else {
         setStatus(res.message, true);
       }
