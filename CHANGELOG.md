@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.1 (Unreleased)
+- Added localized `/todo help` (and `/todo ?`) in-game command listing all slash commands and mouse shortcuts
+- Verified compatibility with **AllTheThings v5.5.12** and added WoW Interface `120200`
+
 ## v0.1.0
 - Initial public preview release of **AITodo**
 - Clean dark in-game To-Do tracker with `+` Import and `Exp` Export modals
