@@ -348,7 +348,7 @@ def main() -> None:
     agent_win = webview.create_window(
         title="AI Agent — WebView",
         url=agent_url,
-        x=606,
+        x=588,
         y=50,
         width=840,
         height=800,
@@ -359,11 +359,17 @@ def main() -> None:
 
     closing_flag = {"active": False}
 
+    def on_agent_loaded() -> None:
+        try:
+            agent_win.evaluate_js("document.documentElement.style.zoom = '0.82';")
+        except Exception:
+            pass
+
     def on_main_moved(x: int, y: int) -> None:
         if closing_flag["active"]:
             return
         try:
-            agent_win.move(int(x) + int(main_win.width) + 6, int(y))
+            agent_win.move(int(x) + int(main_win.width) - 12, int(y))
         except Exception:
             pass
 
@@ -371,7 +377,7 @@ def main() -> None:
         if closing_flag["active"]:
             return
         try:
-            agent_win.move(int(main_win.x) + int(width) + 6, int(main_win.y))
+            agent_win.move(int(main_win.x) + int(width) - 12, int(main_win.y))
             agent_win.resize(int(agent_win.width), int(height))
         except Exception:
             pass
@@ -383,6 +389,7 @@ def main() -> None:
         except Exception:
             pass
 
+    agent_win.events.loaded += on_agent_loaded
     main_win.events.moved += on_main_moved
     main_win.events.resized += on_main_resized
     main_win.events.closed += on_main_closed
