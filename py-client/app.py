@@ -408,6 +408,8 @@ def run_app() -> None:
     form.BackColor = Color.FromArgb(15, 18, 24)
     if ICON_PATH.exists():
         form.Icon = Icon(str(ICON_PATH))
+    elif getattr(sys, "frozen", False):
+        form.Icon = Icon.ExtractAssociatedIcon(sys.executable)
 
     split = SplitContainer()
     split.Dock = DockStyle.Fill
