@@ -28,12 +28,14 @@
       color: var(--text);
       font-family: "Segoe UI", system-ui, sans-serif;
       font-size: 12.5px;
-      height: 100vh;
+      padding: 10px 12px;
+      overflow-y: auto;
+    }
+
+    #appRoot {
       display: flex;
       flex-direction: column;
-      padding: 12px;
-      gap: 10px;
-      overflow-y: auto;
+      gap: 9px;
     }
 
     .card {
@@ -144,6 +146,7 @@
   </style>
 </head>
 <body>
+  <div id="appRoot">
   <!-- Header & Agent Controls -->
   <div class="card">
     <div class="between" style="margin-bottom:8px;">
@@ -278,6 +281,7 @@
   </div>
 
   <div id="statusBar" class="status-bar">Bereit.</div>
+  </div>
 
   <script>
     const el = (id) => document.getElementById(id);
@@ -397,7 +401,21 @@
     function updateDailyBar() {
       const tab = el("cmbTargetTab").value;
       el("dailyBar").classList.toggle("hidden", !(tab === "DAILY" || tab === "WEEKLY"));
+      scheduleFitHeight();
     }
+
+    let fitTimer = null;
+    function scheduleFitHeight() {
+      clearTimeout(fitTimer);
+      fitTimer = setTimeout(() => {
+        const root = el("appRoot");
+        if (!root) return;
+        const needed = Math.ceil(root.getBoundingClientRect().height + 64);
+        api.fit_window_height(needed).catch(() => {});
+      }, 40);
+    }
+
+    new ResizeObserver(() => scheduleFitHeight()).observe(el("appRoot"));
 
     function getSelectedCharKeys() {
       return Array.from(document.querySelectorAll('#charsList input[type="checkbox"]:checked')).map((cb) => cb.dataset.key);
@@ -431,6 +449,7 @@
 
     el("btnToggleApi").addEventListener("click", () => {
       el("apiCard").classList.toggle("hidden");
+      scheduleFitHeight();
     });
 
     el("btnBrowse").addEventListener("click", async () => {

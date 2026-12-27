@@ -33,6 +33,7 @@ from System.Windows.Forms import (  # noqa: E402
     Form,
     FormStartPosition,
     Orientation,
+    Screen,
     SplitContainer,
 )
 
@@ -181,6 +182,20 @@ class CompanionBackend:
             "attStatus": att_status,
             "data": data,
         }
+
+    def fit_window_height(self, needed_height: int) -> bool:
+        def _resize() -> None:
+            try:
+                wa = Screen.FromControl(self.form).WorkingArea
+                target_h = max(680, min(wa.Height - 20, int(needed_height)))
+                if abs(self.form.Height - target_h) > 6:
+                    self.form.Height = target_h
+                if self.form.Bottom > wa.Bottom:
+                    self.form.Top = max(wa.Top, wa.Bottom - self.form.Height)
+            except Exception:
+                pass
+        self.run_on_ui(_resize)
+        return True
 
     def open_api_key_page(self) -> bool:
         webbrowser.open("https://aistudio.google.com/apikey")
