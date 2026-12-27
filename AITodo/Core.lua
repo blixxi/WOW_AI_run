@@ -216,6 +216,9 @@ function ns.GetReputationProgress(factionID)
 end
 
 local STANDING_NAME_TO_ID = {
+    ["1"] = 1, ["HATED"] = 1, ["HASSERFUELLT"] = 1, ["HASSERFÜLLT"] = 1,
+    ["2"] = 2, ["HOSTILE"] = 2, ["FEINDSELIG"] = 2,
+    ["3"] = 3, ["UNFRIENDLY"] = 3, ["UNFREUNDLICH"] = 3,
     ["4"] = 4, ["NEUTRAL"] = 4,
     ["5"] = 5, ["FRIENDLY"] = 5, ["FREUNDLICH"] = 5,
     ["6"] = 6, ["HONORED"] = 6, ["WOHLWOLLEND"] = 6,

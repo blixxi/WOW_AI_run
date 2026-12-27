@@ -325,7 +325,7 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
     [void]$sb.AppendLine("- [REP:FactionID] Fraktion / Ruf-Ziel | Hinweis")
     [void]$sb.AppendLine("- Manuelle Aufgabe | Hinweis")
     [void]$sb.AppendLine("Gruppen koennen mit '# Ueberschrift' getrennt werden. [WP:MapID:X:Y] ist optional, wenn genaue Koordinaten bekannt sind.")
-    [void]$sb.AppendLine("Falls eine Quest/Daily erst ab einer bestimmten Rufstufe verfuegbar ist, fuege [REQREP:FactionID:Stufe] vor dem Titel ein (4=Neutral, 5=Freundlich, 6=Wohlwollend, 7=Respektvoll, 8=Ehrfuerchtig) - das Addon blendet sie automatisch aus, bis der Ruf erreicht ist.")
+    [void]$sb.AppendLine("Falls eine Quest/Daily erst ab einer bestimmten Rufstufe verfuegbar ist, fuege [REQREP:FactionID:Stufe] vor dem Titel ein (1=Hasserfuellt, 2=Feindselig, 3=Unfreundlich, 4=Neutral, 5=Freundlich, 6=Wohlwollend, 7=Respektvoll, 8=Ehrfuerchtig) - das Addon blendet sie automatisch aus, bis der Ruf erreicht ist.")
     [void]$sb.AppendLine("Ziel-Tab in AITodo: $targetTab")
     if ($factionFocus -and $factionFocus -ne "Frei / Keine") {
         $standingNote = if ($repStanding -and $repStanding -ne "Auto (aus WoW)") { " (Aktuelle Rufstufe: $repStanding)" } else { "" }
@@ -658,6 +658,9 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
                             <TextBlock Grid.Column="6" Text="Ruf:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
                             <ComboBox x:Name="CmbRepStanding" Grid.Column="7" Height="24">
                                 <ComboBoxItem Content="Auto (aus WoW)" IsSelected="True"/>
+                                <ComboBoxItem Content="Hasserfuellt"/>
+                                <ComboBoxItem Content="Feindselig"/>
+                                <ComboBoxItem Content="Unfreundlich"/>
                                 <ComboBoxItem Content="Neutral"/>
                                 <ComboBoxItem Content="Freundlich"/>
                                 <ComboBoxItem Content="Wohlwollend"/>
