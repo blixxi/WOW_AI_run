@@ -9,6 +9,7 @@ local VALID_TYPES = {
     T = true,
     TM = true,
     I = true,
+    REP = true,
 }
 
 local DEFAULT_SETTINGS = {
@@ -17,10 +18,12 @@ local DEFAULT_SETTINGS = {
     hideCompleted = false,
     showZoneDrops = false,
     showZoneVendors = false,
+    autoNav = false,
+    activeTab = "RUN",
     shown = true,
     locale = "auto",
-    width = 345,
-    height = 360,
+    width = 365,
+    height = 380,
     point = nil,
 }
 
@@ -39,13 +42,87 @@ function ns.GetCurrentRegion()
     return map[id] or "US"
 end
 
-function ns.GetTasks()
-    if not AITodoDB or not AITodoDB.tasksByRegion then return {} end
+function ns.GetActiveTab()
+    local tab = AITodoDB and AITodoDB.settings and AITodoDB.settings.activeTab
+    if tab == "DAILY" or tab == "WEEKLY" then
+        return tab
+    end
+    return "RUN"
+end
+
+function ns.SetActiveTab(tab)
+    if not AITodoDB or not AITodoDB.settings then return end
+    if tab ~= "RUN" and tab ~= "DAILY" and tab ~= "WEEKLY" then
+        tab = "RUN"
+    end
+    AITodoDB.settings.activeTab = tab
+    if ns.RefreshUI then
+        ns.RefreshUI()
+    end
+end
+
+local function EnsureCharResetBucket(tbl, charKey, secondsUntilReset)
+    if type(tbl[charKey]) ~= "table" then
+        tbl[charKey] = {
+            nextReset = (time and time() or 0) + (secondsUntilReset or 0),
+            tasks = {},
+        }
+    end
+    if type(tbl[charKey].tasks) ~= "table" then
+        tbl[charKey].tasks = {}
+    end
+    return tbl[charKey]
+end
+
+function ns.GetTasks(tab)
+    if not AITodoDB then return {} end
+    local target = tab or ns.GetActiveTab()
+    if target == "DAILY" then
+        local charKey = ns.GetCurrentCharKey()
+        local secs = GetQuestResetTime and GetQuestResetTime() or 86400
+        return EnsureCharResetBucket(AITodoDB.dailyByChar, charKey, secs).tasks
+    elseif target == "WEEKLY" then
+        local charKey = ns.GetCurrentCharKey()
+        local secs = (C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and C_DateAndTime.GetSecondsUntilWeeklyReset()) or 604800
+        return EnsureCharResetBucket(AITodoDB.weeklyByChar, charKey, secs).tasks
+    end
+    if not AITodoDB.tasksByRegion then return {} end
     local r = ns.GetCurrentRegion()
     if type(AITodoDB.tasksByRegion[r]) ~= "table" then
         AITodoDB.tasksByRegion[r] = {}
     end
     return AITodoDB.tasksByRegion[r]
+end
+
+function ns.CheckDailyWeeklyResets()
+    if not AITodoDB or not time then return false end
+    local now = time()
+    local charKey = ns.GetCurrentCharKey()
+    local anyReset = false
+
+    local function ProcessBucket(tbl, secs, msgFmt)
+        local bucket = EnsureCharResetBucket(tbl, charKey, secs)
+        if (bucket.nextReset or 0) > 0 and now >= bucket.nextReset then
+            local hadTasks = #bucket.tasks > 0
+            for _, task in ipairs(bucket.tasks) do
+                task.manualDone = false
+                if task.type ~= "HEADER" and task.type ~= "MANUAL" then
+                    task.autoDone = ns.CheckAutoCompletion(task)
+                end
+            end
+            bucket.nextReset = now + secs
+            if hadTasks then
+                print(string.format(msgFmt, charKey))
+                anyReset = true
+            end
+        end
+    end
+
+    local dailySecs = GetQuestResetTime and GetQuestResetTime() or 86400
+    local weeklySecs = (C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and C_DateAndTime.GetSecondsUntilWeeklyReset()) or 604800
+    ProcessBucket(AITodoDB.dailyByChar, dailySecs, ns.L.MSG_DAILY_RESET)
+    ProcessBucket(AITodoDB.weeklyByChar, weeklySecs, ns.L.MSG_WEEKLY_RESET)
+    return anyReset
 end
 
 function ns.GetZoneDrops()
@@ -97,6 +174,15 @@ local function EnsureDB()
     if type(AITodoDB.pendingImportByRegion) ~= "table" then
         AITodoDB.pendingImportByRegion = {}
     end
+    if type(AITodoDB.dailyByChar) ~= "table" then
+        AITodoDB.dailyByChar = {}
+    end
+    if type(AITodoDB.weeklyByChar) ~= "table" then
+        AITodoDB.weeklyByChar = {}
+    end
+    if type(AITodoDB.pendingImportByChar) ~= "table" then
+        AITodoDB.pendingImportByChar = {}
+    end
     if type(AITodoDB.settings) ~= "table" then
         AITodoDB.settings = {}
     end
@@ -105,6 +191,28 @@ local function EnsureDB()
             AITodoDB.settings[k] = v
         end
     end
+end
+
+function ns.GetReputationProgress(factionID)
+    local id = tonumber(factionID)
+    if not id then return nil end
+    if C_Reputation and C_Reputation.GetFactionDataByID then
+        local data = C_Reputation.GetFactionDataByID(id)
+        if data then
+            local standing = (ns.L.REP_STANDINGS and ns.L.REP_STANDINGS[data.reaction]) or tostring(data.reaction or "")
+            local cur = (data.currentStanding or 0) - (data.currentReactionThreshold or 0)
+            local maxVal = (data.nextReactionThreshold or 0) - (data.currentReactionThreshold or 0)
+            return {
+                name = data.name,
+                reaction = data.reaction or 0,
+                standing = standing,
+                cur = cur,
+                max = maxVal,
+                exalted = (data.reaction == 8),
+            }
+        end
+    end
+    return nil
 end
 
 function ns.CheckAutoCompletion(task)
@@ -163,6 +271,9 @@ function ns.CheckAutoCompletion(task)
         elseif GetItemCount then
             return (GetItemCount(id, true) or 0) > 0
         end
+    elseif t == "REP" then
+        local rep = ns.GetReputationProgress(id)
+        return rep ~= nil and rep.exalted == true
     end
 
     return false
@@ -175,24 +286,28 @@ function ns.IsTaskDone(task)
     return (task.autoDone == true) or (task.manualDone == true)
 end
 
-function ns.RefreshAutoStates()
-    local tasks = ns.GetTasks()
+function ns.RefreshAutoStates(tab)
+    local tasks = ns.GetTasks(tab)
     local changed = false
+    local newlyCompleted = false
     for _, task in ipairs(tasks) do
         if task.type ~= "HEADER" and task.type ~= "MANUAL" then
             local newState = ns.CheckAutoCompletion(task)
             if task.autoDone ~= newState then
                 task.autoDone = newState
                 changed = true
+                if newState == true then
+                    newlyCompleted = true
+                end
             end
         end
     end
-    return changed
+    return changed, newlyCompleted
 end
 
-function ns.GetProgress()
+function ns.GetProgress(tab)
     local total, done = 0, 0
-    for _, task in ipairs(ns.GetTasks()) do
+    for _, task in ipairs(ns.GetTasks(tab)) do
         if task.type ~= "HEADER" then
             total = total + 1
             if ns.IsTaskDone(task) then
@@ -291,18 +406,28 @@ function ns.ParseTasks(rawText)
     return parsed
 end
 
-function ns.ImportTasks(rawText, append)
+function ns.ImportTasks(rawText, append, targetTab)
     local newTasks = ns.ParseTasks(rawText)
     if #newTasks == 0 then
         return 0
     end
 
-    local r = ns.GetCurrentRegion()
+    local tab = targetTab or ns.GetActiveTab()
     if not append then
-        AITodoDB.tasksByRegion[r] = {}
+        if tab == "DAILY" then
+            local charKey = ns.GetCurrentCharKey()
+            local secs = GetQuestResetTime and GetQuestResetTime() or 86400
+            EnsureCharResetBucket(AITodoDB.dailyByChar, charKey, secs).tasks = {}
+        elseif tab == "WEEKLY" then
+            local charKey = ns.GetCurrentCharKey()
+            local secs = (C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and C_DateAndTime.GetSecondsUntilWeeklyReset()) or 604800
+            EnsureCharResetBucket(AITodoDB.weeklyByChar, charKey, secs).tasks = {}
+        else
+            AITodoDB.tasksByRegion[ns.GetCurrentRegion()] = {}
+        end
     end
 
-    local tasks = ns.GetTasks()
+    local tasks = ns.GetTasks(tab)
     for _, task in ipairs(newTasks) do
         table.insert(tasks, task)
     end
@@ -388,7 +513,18 @@ function ns.RemoveTask(index)
 end
 
 function ns.ClearTasks()
-    AITodoDB.tasksByRegion[ns.GetCurrentRegion()] = {}
+    local tab = ns.GetActiveTab()
+    if tab == "DAILY" then
+        local charKey = ns.GetCurrentCharKey()
+        local secs = GetQuestResetTime and GetQuestResetTime() or 86400
+        EnsureCharResetBucket(AITodoDB.dailyByChar, charKey, secs).tasks = {}
+    elseif tab == "WEEKLY" then
+        local charKey = ns.GetCurrentCharKey()
+        local secs = (C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and C_DateAndTime.GetSecondsUntilWeeklyReset()) or 604800
+        EnsureCharResetBucket(AITodoDB.weeklyByChar, charKey, secs).tasks = {}
+    else
+        AITodoDB.tasksByRegion[ns.GetCurrentRegion()] = {}
+    end
     if ns.RefreshUI then
         ns.RefreshUI()
     end
@@ -426,9 +562,26 @@ local function SetTomTomOrPin(mapID, normX, normY, title)
     return false
 end
 
-function ns.SetTaskWaypoint(index)
+function ns.SetTaskWaypoint(index, preferQuestObjective)
     local task = ns.GetTasks()[index]
     if not task or task.type == "HEADER" then return false end
+
+    if preferQuestObjective and task.type == "Q" and task.refId then
+        if C_QuestLog and C_QuestLog.GetNextWaypoint then
+            local mapID, x, y = C_QuestLog.GetNextWaypoint(task.refId)
+            if mapID and x and y then
+                if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
+                    C_SuperTrack.SetSuperTrackedQuestID(task.refId)
+                end
+                return SetTomTomOrPin(mapID, x, y, task.title)
+            end
+        end
+        if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
+            C_SuperTrack.SetSuperTrackedQuestID(task.refId)
+            print(string.format(ns.L.MSG_WP_QUEST, task.title))
+            return true
+        end
+    end
 
     if task.wp and task.wp.mapID and task.wp.x and task.wp.y then
         return SetTomTomOrPin(task.wp.mapID, task.wp.x / 100, task.wp.y / 100, task.title)
@@ -646,8 +799,12 @@ local function ScheduleRefresh()
     pendingRefresh = true
     C_Timer.After(0.25, function()
         pendingRefresh = false
-        local changed = ns.RefreshAutoStates()
+        ns.CheckDailyWeeklyResets()
+        local _, newlyCompleted = ns.RefreshAutoStates()
         ns.RefreshATTZoneDrops()
+        if newlyCompleted and AITodoDB and AITodoDB.settings and AITodoDB.settings.autoNav then
+            ns.SetNextWaypoint()
+        end
         if ns.RefreshUI then
             ns.RefreshUI()
         end
@@ -664,6 +821,7 @@ local TRACKED_EVENTS = {
     "TOYS_UPDATED",
     "TRANSMOG_COLLECTION_UPDATED",
     "BAG_UPDATE_DELAYED",
+    "UPDATE_FACTION",
 }
 
 local CHAR_EVENTS = {
@@ -678,21 +836,37 @@ end
 for ev in pairs(CHAR_EVENTS) do
     eventFrame:RegisterEvent(ev)
 end
+eventFrame:RegisterEvent("QUEST_ACCEPTED")
 
-eventFrame:SetScript("OnEvent", function(_, event)
+eventFrame:SetScript("OnEvent", function(_, event, arg1)
     if event == "PLAYER_LOGIN" then
         EnsureDB()
         ns.ApplyLocale(AITodoDB.settings.locale)
         ns.UpdateCurrentCharacter()
+        ns.CheckDailyWeeklyResets()
         local region = ns.GetCurrentRegion()
+        local charKey = ns.GetCurrentCharKey()
         if AITodoDB.pendingImportByRegion and type(AITodoDB.pendingImportByRegion[region]) == "string" and AITodoDB.pendingImportByRegion[region] ~= "" then
-            ns.ImportTasks(AITodoDB.pendingImportByRegion[region], false)
+            ns.ImportTasks(AITodoDB.pendingImportByRegion[region], false, "RUN")
             AITodoDB.pendingImportByRegion[region] = nil
         elseif type(AITodoDB.pendingImport) == "string" and AITodoDB.pendingImport ~= "" then
-            ns.ImportTasks(AITodoDB.pendingImport, false)
+            ns.ImportTasks(AITodoDB.pendingImport, false, "RUN")
             AITodoDB.pendingImport = nil
         end
-        ns.RefreshAutoStates()
+        if AITodoDB.pendingImportByChar and type(AITodoDB.pendingImportByChar[charKey]) == "table" then
+            local cp = AITodoDB.pendingImportByChar[charKey]
+            if type(cp.DAILY) == "string" and cp.DAILY ~= "" then
+                ns.ImportTasks(cp.DAILY, false, "DAILY")
+                cp.DAILY = nil
+            end
+            if type(cp.WEEKLY) == "string" and cp.WEEKLY ~= "" then
+                ns.ImportTasks(cp.WEEKLY, false, "WEEKLY")
+                cp.WEEKLY = nil
+            end
+        end
+        ns.RefreshAutoStates("RUN")
+        ns.RefreshAutoStates("DAILY")
+        ns.RefreshAutoStates("WEEKLY")
         ns.RefreshATTZoneDrops()
         if C_AddOns and C_AddOns.GetAddOnMetadata then
             local testedVer = C_AddOns.GetAddOnMetadata("AITodo", "X-Tested-ATT-Version")
@@ -703,6 +877,15 @@ eventFrame:SetScript("OnEvent", function(_, event)
         end
         if ns.InitUI then
             ns.InitUI()
+        end
+    elseif event == "QUEST_ACCEPTED" then
+        if AITodoDB and AITodoDB.settings and AITodoDB.settings.autoNav and arg1 then
+            for i, task in ipairs(ns.GetTasks()) do
+                if task.type == "Q" and task.refId == arg1 then
+                    ns.SetTaskWaypoint(i, true)
+                    break
+                end
+            end
         end
     elseif CHAR_EVENTS[event] then
         ns.UpdateCurrentCharacter()

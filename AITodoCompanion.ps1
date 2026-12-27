@@ -230,7 +230,7 @@ function Parse-AITodoLua($filePath, $regionFilter = "Alle") {
     return $result
 }
 
-function Write-PendingImportToLua($filePath, $todoText, $charsState, $regionFilter = "Alle") {
+function Write-PendingImportToLua($filePath, $todoText, $charsState, $regionFilter = "Alle", $targetTab = "RUN") {
     if (-not (Test-Path $filePath)) {
         throw "AITodo.lua nicht gefunden: $filePath"
     }
@@ -246,10 +246,36 @@ function Write-PendingImportToLua($filePath, $todoText, $charsState, $regionFilt
         }
     }
 
-    # Write or replace pendingImport (per-region if specific region selected)
+    # Write or replace pendingImport (per-region for RUN, per-char for DAILY/WEEKLY)
     if ($todoText -and $todoText.Trim() -ne "") {
         $safeText = $todoText.Replace("]=]", "] =]")
-        if ($regionFilter -and $regionFilter -ne "Alle") {
+        if ($targetTab -eq "DAILY" -or $targetTab -eq "WEEKLY") {
+            $selectedChars = @($charsState | Where-Object { $_.InRun })
+            if ($selectedChars.Count -eq 0) {
+                throw "Bitte mindestens einen Run-Charakter fuer $targetTab anhaken."
+            }
+            foreach ($sc in $selectedChars) {
+                $ck = $sc.Key
+                $escCk = [regex]::Escape($ck)
+                $tabEntry = "`t`t`t[`"$targetTab`"] = [=[`n$safeText`n]=],"
+                if ($raw -match '\["pendingImportByChar"\]\s*=\s*\{') {
+                    if ($raw -match '(\["pendingImportByChar"\]\s*=\s*\{(?s).*?\["' + $escCk + '"\]\s*=\s*\{)') {
+                        $patTab = '(\["pendingImportByChar"\]\s*=\s*\{(?s).*?\["' + $escCk + '"\]\s*=\s*\{(?s).*?)\["' + $targetTab + '"\]\s*=\s*(\[=\[(?s).*?\]=\]|"[^"]*"),?'
+                        if ($raw -match $patTab) {
+                            $raw = [regex]::Replace($raw, $patTab, "`$1`t[`"$targetTab`"] = [=[`n$safeText`n]=],", 1)
+                        } else {
+                            $raw = [regex]::Replace($raw, '(\["pendingImportByChar"\]\s*=\s*\{(?s).*?\["' + $escCk + '"\]\s*=\s*\{)', "`$1`n$tabEntry", 1)
+                        }
+                    } else {
+                        $charBlock = "`t`t[`"$ck`"] = {`n$tabEntry`n`t`t},"
+                        $raw = [regex]::Replace($raw, '(\["pendingImportByChar"\]\s*=\s*\{)', "`$1`n$charBlock", 1)
+                    }
+                } else {
+                    $fullBlock = "`t[`"pendingImportByChar`"] = {`n`t`t[`"$ck`"] = {`n$tabEntry`n`t`t},`n`t},"
+                    $raw = [regex]::Replace($raw, '(AITodoDB\s*=\s*\{)', "`$1`n$fullBlock", 1)
+                }
+            }
+        } elseif ($regionFilter -and $regionFilter -ne "Alle") {
             $entry = "`t[`"$regionFilter`"] = [=[`n$safeText`n]=],"
             if ($raw -match '\["pendingImportByRegion"\]\s*=\s*\{') {
                 $pendingEntry = "`t`t[`"$regionFilter`"] = [=[`n$safeText`n]=],"
@@ -275,7 +301,7 @@ function Write-PendingImportToLua($filePath, $todoText, $charsState, $regionFilt
     [System.IO.File]::WriteAllText($filePath, $raw, [System.Text.Encoding]::UTF8)
 }
 
-function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
+function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab = "RUN", $factionFocus = "") {
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine("Du bist ein WoW Retail AllTheThings (ATT) Fresh-Account Completionist Coach.")
     [void]$sb.AppendLine("Antworte AUSSCHLIESSLICH mit der Aufgabenliste in einem ```text Codeblock im exakten AITodo-Format (keine Einleitung, keine Erklaerungen ausserhalb des Codeblocks).")
@@ -288,8 +314,13 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
     [void]$sb.AppendLine("- [T:ItemID] Toy-Name | Quelle")
     [void]$sb.AppendLine("- [TM:ItemID] Transmog-Name | Quelle")
     [void]$sb.AppendLine("- [I:ItemID] Item-Name | Quelle")
+    [void]$sb.AppendLine("- [REP:FactionID] Fraktion / Ruf-Ziel | Hinweis")
     [void]$sb.AppendLine("- Manuelle Aufgabe | Hinweis")
     [void]$sb.AppendLine("Gruppen koennen mit '# Ueberschrift' getrennt werden. [WP:MapID:X:Y] ist optional, wenn genaue Koordinaten bekannt sind.")
+    [void]$sb.AppendLine("Ziel-Tab in AITodo: $targetTab")
+    if ($factionFocus -and $factionFocus -ne "Frei / Keine") {
+        [void]$sb.AppendLine("Fraktions-Fokus fuer Dailies/Ruf: $factionFocus")
+    }
     [void]$sb.AppendLine("")
 
     [void]$sb.AppendLine("=== AKTIVE RUN-CHARAKTERE ===")
@@ -581,8 +612,35 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest) {
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Button x:Name="BtnPresetNext10" Content="N&#228;chste 10 Aufgaben" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnPresetZone" Content="N&#228;chste Zone / Level" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
+                                <Button x:Name="BtnPresetDaily" Content="Daily / Weekly" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnPresetProf" Content="Berufe &amp; Erfolge" Style="{StaticResource BtnChip}"/>
                             </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="100"/>
+                                <ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Ziel-Tab:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
+                            <ComboBox x:Name="CmbTargetTab" Grid.Column="1" Height="24">
+                                <ComboBoxItem Content="RUN" IsSelected="True"/>
+                                <ComboBoxItem Content="DAILY"/>
+                                <ComboBoxItem Content="WEEKLY"/>
+                            </ComboBox>
+                            <TextBlock Grid.Column="3" Text="Fraktions-Fokus:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
+                            <ComboBox x:Name="CmbFactionFocus" Grid.Column="4" Height="24" IsEditable="True">
+                                <ComboBoxItem Content="Frei / Keine" IsSelected="True"/>
+                                <ComboBoxItem Content="Netherschwingen (Scherbenwelt)"/>
+                                <ComboBoxItem Content="Argentumturnier (Nordend)"/>
+                                <ComboBoxItem Content="Die Angler (Pandaria)"/>
+                                <ComboBoxItem Content="Soehne Hodirs (Nordend)"/>
+                                <ComboBoxItem Content="Orakel / Wildherzen (Nordend)"/>
+                                <ComboBoxItem Content="Die Klaxxi (Pandaria)"/>
+                            </ComboBox>
                         </Grid>
 
                         <TextBox x:Name="TxtPrompt" Style="{StaticResource InputBoxStyle}" Height="74"
@@ -650,7 +708,10 @@ $TxtTaskProgress = $window.FindName("TxtTaskProgress")
 $TxtTaskSummary  = $window.FindName("TxtTaskSummary")
 $BtnPresetNext10 = $window.FindName("BtnPresetNext10")
 $BtnPresetZone   = $window.FindName("BtnPresetZone")
+$BtnPresetDaily  = $window.FindName("BtnPresetDaily")
 $BtnPresetProf   = $window.FindName("BtnPresetProf")
+$CmbTargetTab    = $window.FindName("CmbTargetTab")
+$CmbFactionFocus = $window.FindName("CmbFactionFocus")
 $TxtPrompt       = $window.FindName("TxtPrompt")
 $BtnCopyPrompt   = $window.FindName("BtnCopyPrompt")
 $BtnAskGemini    = $window.FindName("BtnAskGemini")
@@ -896,7 +957,17 @@ $BtnPresetNext10.Add_Click({
     $TxtPrompt.Text = "Gib mir die naechsten 10 sinnvollen Aufgaben fuer meinen Fresh-Account ATT-Run."
 })
 $BtnPresetZone.Add_Click({
+    $CmbTargetTab.SelectedIndex = 0
     $TxtPrompt.Text = "Welche Zone oder Questreihe sollte ich als Naechstes angehen, um effizient Level und ATT-Fortschritt zu sammeln? Gib mir 10 konkrete Aufgaben."
+})
+$BtnPresetDaily.Add_Click({
+    $CmbTargetTab.SelectedIndex = 1
+    $focus = $CmbFactionFocus.Text
+    if ($focus -and $focus -ne "Frei / Keine") {
+        $TxtPrompt.Text = "Gib mir die wichtigsten Daily-Quests und das [REP:FactionID] Ziel fuer die Fraktion '$focus', passend zum Level meiner Run-Charaktere."
+    } else {
+        $TxtPrompt.Text = "Schlage mir 5 sinnvolle Daily- oder Weekly-Aufgaben vor, die meine aktuellen Run-Charaktere auf ihrem Level schon schaffen koennen."
+    }
 })
 $BtnPresetProf.Add_Click({
     $TxtPrompt.Text = "Welche Berufe- oder Erfolgs-Schritte stehen mit meinen aktuellen Run-Charakteren als Naechstes an? Gib mir 10 konkrete Aufgaben."
@@ -904,7 +975,9 @@ $BtnPresetProf.Add_Click({
 
 $BtnCopyPrompt.Add_Click({
     $selected = Get-SelectedRunChars
-    $prompt = Build-FullPrompt $script:ParsedData $selected $TxtPrompt.Text
+    $tTab = if ($CmbTargetTab.SelectedItem) { [string]$CmbTargetTab.SelectedItem.Content } else { "RUN" }
+    $fFocus = $CmbFactionFocus.Text
+    $prompt = Build-FullPrompt $script:ParsedData $selected $TxtPrompt.Text $tTab $fFocus
     [System.Windows.Clipboard]::SetText($prompt)
     Set-Status "Kompletter AI-Prompt (inkl. Run-Chars & Status) in Zwischenablage kopiert!"
 })
@@ -922,8 +995,9 @@ $BtnWriteLua.Add_Click({
         Get-SelectedRunChars | Out-Null
         $allChars = @($script:CharCheckBoxes | ForEach-Object { $_.Tag })
         $regionFilter = if ($CmbRegion.SelectedItem) { [string]$CmbRegion.SelectedItem.Content } else { "Alle" }
-        Write-PendingImportToLua $script:CurrentLuaPath $TxtResult.Text $allChars $regionFilter
-        Set-Status "Erfolgreich in AITodo.lua geschrieben! Beim naechsten Einloggen automatisch aktiv."
+        $tTab = if ($CmbTargetTab.SelectedItem) { [string]$CmbTargetTab.SelectedItem.Content } else { "RUN" }
+        Write-PendingImportToLua $script:CurrentLuaPath $TxtResult.Text $allChars $regionFilter $tTab
+        Set-Status "Erfolgreich in AITodo.lua ($tTab) geschrieben! Beim naechsten Einloggen automatisch aktiv."
     } catch {
         Set-Status "Fehler beim Schreiben: $($_.Exception.Message)" $true
     }
@@ -977,7 +1051,9 @@ $BtnAskGemini.Add_Click({
 
     $model = if ($CmbModel.SelectedItem) { [string]$CmbModel.SelectedItem.Content } else { "gemini-flash-latest" }
     $selected = Get-SelectedRunChars
-    $fullPrompt = Build-FullPrompt $script:ParsedData $selected $TxtPrompt.Text
+    $tTab = if ($CmbTargetTab.SelectedItem) { [string]$CmbTargetTab.SelectedItem.Content } else { "RUN" }
+    $fFocus = $CmbFactionFocus.Text
+    $fullPrompt = Build-FullPrompt $script:ParsedData $selected $TxtPrompt.Text $tTab $fFocus
 
     $payload = @{
         contents = @(

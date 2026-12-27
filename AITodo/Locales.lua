@@ -9,7 +9,24 @@ local LOCALES = {
         TYPE_T = "Toy",
         TYPE_TM = "Transmog",
         TYPE_I = "Item",
+        TYPE_REP = "Reputation",
         TYPE_MANUAL = "Manual",
+
+        TAB_RUN = "Run",
+        TAB_DAILY = "Daily",
+        TAB_WEEKLY = "Weekly",
+
+        REP_LABEL = "Standing:",
+        REP_STANDINGS = {
+            [1] = "Hated",
+            [2] = "Hostile",
+            [3] = "Unfriendly",
+            [4] = "Neutral",
+            [5] = "Friendly",
+            [6] = "Honored",
+            [7] = "Revered",
+            [8] = "Exalted",
+        },
 
         STATUS_LABEL = "Status:",
         TYPE_LABEL = "Type:",
@@ -23,6 +40,8 @@ local LOCALES = {
 
         BTN_NAV = "Nav",
         BTN_NAV_TIP = "Set waypoint to next open task",
+        BTN_AUTONAV = "Auto",
+        BTN_AUTONAV_TIP = "Auto-Nav: automatically set waypoint on quest accept & completion",
         BTN_HIDE_TIP = "Hide (/todo)",
         BTN_COLLAPSE_TIP = "Collapse / Expand",
         BTN_LOCK_TIP = "Lock / Unlock position",
@@ -43,7 +62,7 @@ local LOCALES = {
         MODAL_EXPORT_TITLE = "Export status for AI",
         MODAL_EXPORT_HINT = "Press Ctrl+C to copy and paste back into your AI.",
         MODAL_IMPORT_TITLE = "Import AI task list",
-        MODAL_IMPORT_HINT = "Format: [Q:ID], [A:ID], [M:ID], [P:ID], [T:ID], [TM:ID], [I:ID] Title | Note",
+        MODAL_IMPORT_HINT = "Format: [Q:ID], [A:ID], [M:ID], [P:ID], [T:ID], [TM:ID], [I:ID], [REP:ID] Title | Note",
 
         EXPORT_EMPTY = "# No tasks available",
         EXPORT_HEADER = "# AITodo Status (%d/%d completed)",
@@ -65,6 +84,8 @@ local LOCALES = {
         ZONE_VENDORS_HEADER = "Vendors (%s)",
         ZONE_VENDORS_EXPORT = "# ATT Vendors (%s: %d/%d collected)",
         MSG_ATT_VERSION_WARN = "|cfffacc15AITodo:|r AllTheThings updated (v%s, tested with v%s). Please verify ATT integration.",
+        MSG_DAILY_RESET = "|cff55ccffAITodo:|r Daily checklist reset for %s.",
+        MSG_WEEKLY_RESET = "|cff55ccffAITodo:|r Weekly checklist reset for %s.",
         HELP_HEADER = "|cff55ccffAITodo Commands:|r",
         HELP_LINES = {
             "  |cff38bdf8/todo|r - Show / hide tracker window",
@@ -88,7 +109,24 @@ local LOCALES = {
         TYPE_T = "Toy",
         TYPE_TM = "Transmog",
         TYPE_I = "Item",
+        TYPE_REP = "Ruf",
         TYPE_MANUAL = "Manuell",
+
+        TAB_RUN = "Run",
+        TAB_DAILY = "Daily",
+        TAB_WEEKLY = "Weekly",
+
+        REP_LABEL = "Ruf:",
+        REP_STANDINGS = {
+            [1] = "Hasserfüllt",
+            [2] = "Feindselig",
+            [3] = "Unfreundlich",
+            [4] = "Neutral",
+            [5] = "Freundlich",
+            [6] = "Wohlwollend",
+            [7] = "Respektvoll",
+            [8] = "Ehrfürchtig",
+        },
 
         STATUS_LABEL = "Status:",
         TYPE_LABEL = "Typ:",
@@ -102,6 +140,8 @@ local LOCALES = {
 
         BTN_NAV = "Nav",
         BTN_NAV_TIP = "Wegpunkt zur nächsten offenen Aufgabe setzen",
+        BTN_AUTONAV = "Auto",
+        BTN_AUTONAV_TIP = "Auto-Nav: Wegpunkt bei Quest-Annahme & Erledigung automatisch setzen",
         BTN_HIDE_TIP = "Ausblenden (/todo)",
         BTN_COLLAPSE_TIP = "Einklappen / Ausklappen",
         BTN_LOCK_TIP = "Position sperren / entsperren",
@@ -122,7 +162,7 @@ local LOCALES = {
         MODAL_EXPORT_TITLE = "Status für AI exportieren",
         MODAL_EXPORT_HINT = "Text mit Strg+C kopieren und zurück in deine AI einfügen.",
         MODAL_IMPORT_TITLE = "AI-Aufgabenliste importieren",
-        MODAL_IMPORT_HINT = "Format: [Q:ID], [A:ID], [M:ID], [P:ID], [T:ID], [TM:ID], [I:ID] Titel | Notiz",
+        MODAL_IMPORT_HINT = "Format: [Q:ID], [A:ID], [M:ID], [P:ID], [T:ID], [TM:ID], [I:ID], [REP:ID] Titel | Notiz",
 
         EXPORT_EMPTY = "# Keine Aufgaben vorhanden",
         EXPORT_HEADER = "# AITodo Status (%d/%d erledigt)",
@@ -144,6 +184,8 @@ local LOCALES = {
         ZONE_VENDORS_HEADER = "Händler (%s)",
         ZONE_VENDORS_EXPORT = "# ATT Händler (%s: %d/%d gesammelt)",
         MSG_ATT_VERSION_WARN = "|cfffacc15AITodo:|r AllTheThings wurde aktualisiert (v%s, getestet mit v%s). Bitte Integration prüfen.",
+        MSG_DAILY_RESET = "|cff55ccffAITodo:|r Daily-Liste für %s zurückgesetzt.",
+        MSG_WEEKLY_RESET = "|cff55ccffAITodo:|r Weekly-Liste für %s zurückgesetzt.",
         HELP_HEADER = "|cff55ccffAITodo Befehle:|r",
         HELP_LINES = {
             "  |cff38bdf8/todo|r - Tracker-Fenster ein-/ausblenden",
@@ -188,6 +230,7 @@ function ns.ApplyLocale(preference)
         T = ns.L.TYPE_T,
         TM = ns.L.TYPE_TM,
         I = ns.L.TYPE_I,
+        REP = ns.L.TYPE_REP,
         MANUAL = ns.L.TYPE_MANUAL,
     }
 end

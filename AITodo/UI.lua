@@ -14,15 +14,19 @@ local TYPE_COLORS = {
     T = { 0.96, 0.45, 0.71 },
     TM = { 0.98, 0.57, 0.24 },
     I = { 0.64, 0.90, 0.21 },
+    REP = { 0.22, 0.74, 0.97 },
     MANUAL = { 0.61, 0.64, 0.69 },
 }
 
 local ROW_HEIGHT = 24
 local HEADER_HEIGHT = 28
+local TAB_HEIGHT = 22
 local PAD = 8
 
 local mainFrame
 local headerFrame
+local tabBarFrame
+local tabButtons = {}
 local titleText
 local progressText
 local scrollFrame
@@ -35,6 +39,7 @@ local closeBtn
 local exportBtn
 local importBtn
 local navBtn
+local autoNavBtn
 local modalFrame
 
 local rowPool = {}
@@ -194,6 +199,14 @@ local function AcquireRow(index)
             GameTooltip:AddDoubleLine(ns.L.TOOLTIP_WP_LABEL, string.format(ns.L.TOOLTIP_WP_VALUE, self.task.wp.mapID, self.task.wp.x, self.task.wp.y), 0.6, 0.6, 0.65, 0.33, 0.80, 1.0)
         end
 
+        if self.task.type == "REP" and self.task.refId and ns.GetReputationProgress then
+            local rep = ns.GetReputationProgress(self.task.refId)
+            if rep then
+                local repStr = rep.exalted and rep.standing or string.format("%s (%d/%d)", rep.standing, rep.cur, rep.max)
+                GameTooltip:AddDoubleLine(ns.L.REP_LABEL, repStr, 0.6, 0.6, 0.65, 0.22, 0.74, 0.97)
+            end
+        end
+
         local controlsTip = (self.task.wp or self.task.type == "Q") and ns.L.TOOLTIP_CONTROLS_WP or ns.L.TOOLTIP_CONTROLS
         GameTooltip:AddLine(controlsTip, 0.45, 0.48, 0.54)
         GameTooltip:Show()
@@ -237,8 +250,9 @@ function ns.RefreshUI()
     if not mainFrame then return end
 
     local settings = AITodoDB.settings
-    local tasks = ns.GetTasks()
-    local doneCount, totalCount = ns.GetProgress()
+    local activeTab = ns.GetActiveTab()
+    local tasks = ns.GetTasks(activeTab)
+    local doneCount, totalCount = ns.GetProgress(activeTab)
 
     -- Progress text
     if totalCount > 0 and doneCount == totalCount then
@@ -247,19 +261,41 @@ function ns.RefreshUI()
         progressText:SetText(string.format("|cff9ca3af%d/%d|r", doneCount, totalCount))
     end
 
+    -- Update tab labels & active highlight
+    local tabMeta = {
+        { key = "RUN", label = ns.L.TAB_RUN },
+        { key = "DAILY", label = ns.L.TAB_DAILY },
+        { key = "WEEKLY", label = ns.L.TAB_WEEKLY },
+    }
+    for _, tm in ipairs(tabMeta) do
+        local btn = tabButtons[tm.key]
+        if btn then
+            local d, t = ns.GetProgress(tm.key)
+            if t > 0 then
+                btn.label:SetText(string.format("%s %d/%d", tm.label, d, t))
+            else
+                btn.label:SetText(tm.label)
+            end
+            SetButtonActive(btn, activeTab == tm.key)
+        end
+    end
+
     SetButtonActive(filterBtn, settings.hideCompleted)
     SetButtonActive(lockBtn, settings.locked)
+    SetButtonActive(autoNavBtn, settings.autoNav == true)
     lockBtn.label:SetText(settings.locked and "L" or "U")
     collapseBtn.label:SetText(settings.collapsed and "+" or "-")
 
     if settings.collapsed then
+        tabBarFrame:Hide()
         scrollFrame:Hide()
         emptyText:Hide()
         mainFrame:SetHeight(HEADER_HEIGHT)
         return
     else
+        tabBarFrame:Show()
         scrollFrame:Show()
-        mainFrame:SetHeight(settings.height or 360)
+        mainFrame:SetHeight(settings.height or 380)
     end
 
     -- Hide all pooled rows first
@@ -397,8 +433,10 @@ function ns.RefreshUI()
         end
     end
 
-    RenderATTSection(ns.GetZoneDrops(), ns.L.ZONE_DROPS_HEADER, "showZoneDrops")
-    RenderATTSection(ns.GetZoneVendors(), ns.L.ZONE_VENDORS_HEADER, "showZoneVendors")
+    if activeTab == "RUN" then
+        RenderATTSection(ns.GetZoneDrops(), ns.L.ZONE_DROPS_HEADER, "showZoneDrops")
+        RenderATTSection(ns.GetZoneVendors(), ns.L.ZONE_VENDORS_HEADER, "showZoneVendors")
+    end
 
     contentFrame:SetHeight(math.max(1, yOffset))
 
@@ -525,6 +563,7 @@ function ns.ApplyUILocale()
     if filterBtn then filterBtn.label:SetText(ns.L.BTN_FILTER) end
     if exportBtn then exportBtn.label:SetText(ns.L.BTN_EXPORT) end
     if navBtn then navBtn.label:SetText(ns.L.BTN_NAV) end
+    if autoNavBtn then autoNavBtn.label:SetText(ns.L.BTN_AUTONAV) end
 end
 
 function ns.ToggleMainFrame()
@@ -630,9 +669,42 @@ function ns.InitUI()
     end)
     navBtn:SetPoint("RIGHT", importBtn, "LEFT", -3, 0)
 
+    autoNavBtn = CreateCleanButton(headerFrame, ns.L.BTN_AUTONAV, 34, 18, function() return ns.L.BTN_AUTONAV_TIP end, function()
+        AITodoDB.settings.autoNav = not AITodoDB.settings.autoNav
+        ns.RefreshUI()
+    end)
+    autoNavBtn:SetPoint("RIGHT", navBtn, "LEFT", -3, 0)
+
+    -- Tab Bar (Run | Daily | Weekly)
+    tabBarFrame = CreateFrame("Frame", nil, mainFrame, "BackdropTemplate")
+    tabBarFrame:SetHeight(TAB_HEIGHT)
+    tabBarFrame:SetPoint("TOPLEFT", headerFrame, "BOTTOMLEFT", 0, 1)
+    tabBarFrame:SetPoint("TOPRIGHT", headerFrame, "BOTTOMRIGHT", 0, 1)
+    tabBarFrame:SetBackdrop(BACKDROP_MAIN)
+    tabBarFrame:SetBackdropColor(0.06, 0.07, 0.09, 0.95)
+    tabBarFrame:SetBackdropBorderColor(0.20, 0.22, 0.26, 0.95)
+
+    local tabDefs = {
+        { key = "RUN", label = ns.L.TAB_RUN },
+        { key = "DAILY", label = ns.L.TAB_DAILY },
+        { key = "WEEKLY", label = ns.L.TAB_WEEKLY },
+    }
+    local tabWidth = math.floor(((settings.width or 365) - 16) / 3)
+    for idx, td in ipairs(tabDefs) do
+        local tBtn = CreateCleanButton(tabBarFrame, td.label, tabWidth, 16, nil, function()
+            ns.SetActiveTab(td.key)
+        end)
+        if idx == 1 then
+            tBtn:SetPoint("LEFT", tabBarFrame, "LEFT", 6, 0)
+        else
+            tBtn:SetPoint("LEFT", tabButtons[tabDefs[idx - 1].key], "RIGHT", 4, 0)
+        end
+        tabButtons[td.key] = tBtn
+    end
+
     -- Scrollable task list (clean mousewheel scroll without heavy scrollbar)
     scrollFrame = CreateFrame("ScrollFrame", nil, mainFrame)
-    scrollFrame:SetPoint("TOPLEFT", headerFrame, "BOTTOMLEFT", PAD, -6)
+    scrollFrame:SetPoint("TOPLEFT", tabBarFrame, "BOTTOMLEFT", PAD, -6)
     scrollFrame:SetPoint("BOTTOMRIGHT", mainFrame, "BOTTOMRIGHT", -PAD, 6)
     scrollFrame:EnableMouseWheel(true)
     scrollFrame:SetScript("OnMouseWheel", function(self, delta)
