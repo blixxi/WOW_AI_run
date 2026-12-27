@@ -325,6 +325,7 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
     [void]$sb.AppendLine("- [REP:FactionID] Fraktion / Ruf-Ziel | Hinweis")
     [void]$sb.AppendLine("- Manuelle Aufgabe | Hinweis")
     [void]$sb.AppendLine("Gruppen koennen mit '# Ueberschrift' getrennt werden. [WP:MapID:X:Y] ist optional, wenn genaue Koordinaten bekannt sind.")
+    [void]$sb.AppendLine("Falls eine Quest/Daily erst ab einer bestimmten Rufstufe verfuegbar ist, fuege [REQREP:FactionID:Stufe] vor dem Titel ein (4=Neutral, 5=Freundlich, 6=Wohlwollend, 7=Respektvoll, 8=Ehrfuerchtig) - das Addon blendet sie automatisch aus, bis der Ruf erreicht ist.")
     [void]$sb.AppendLine("Ziel-Tab in AITodo: $targetTab")
     if ($factionFocus -and $factionFocus -ne "Frei / Keine") {
         $standingNote = if ($repStanding -and $repStanding -ne "Auto (aus WoW)") { " (Aktuelle Rufstufe: $repStanding)" } else { "" }

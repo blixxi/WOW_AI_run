@@ -312,7 +312,9 @@ function ns.RefreshUI()
     for i, task in ipairs(tasks) do
         local isDone = ns.IsTaskDone(task)
         local shouldShow = true
-        if settings.hideCompleted and task.type ~= "HEADER" and isDone then
+        if task.type ~= "HEADER" and ns.IsTaskRepUnlocked and not ns.IsTaskRepUnlocked(task) then
+            shouldShow = false
+        elseif settings.hideCompleted and task.type ~= "HEADER" and isDone then
             shouldShow = false
         end
 

@@ -215,6 +215,25 @@ function ns.GetReputationProgress(factionID)
     return nil
 end
 
+local STANDING_NAME_TO_ID = {
+    ["4"] = 4, ["NEUTRAL"] = 4,
+    ["5"] = 5, ["FRIENDLY"] = 5, ["FREUNDLICH"] = 5,
+    ["6"] = 6, ["HONORED"] = 6, ["WOHLWOLLEND"] = 6,
+    ["7"] = 7, ["REVERED"] = 7, ["RESPEKTVOLL"] = 7,
+    ["8"] = 8, ["EXALTED"] = 8, ["EHRFUERCHTIG"] = 8, ["EHRFÜRCHTIG"] = 8,
+}
+
+function ns.IsTaskRepUnlocked(task)
+    if not task or not task.reqRep or not task.reqRep.factionID or not task.reqRep.minReaction then
+        return true
+    end
+    local rep = ns.GetReputationProgress(task.reqRep.factionID)
+    if not rep then
+        return true
+    end
+    return (rep.reaction or 0) >= task.reqRep.minReaction
+end
+
 function ns.CheckAutoCompletion(task)
     if not task or not task.refId or task.type == "MANUAL" or task.type == "HEADER" then
         return false
@@ -308,7 +327,7 @@ end
 function ns.GetProgress(tab)
     local total, done = 0, 0
     for _, task in ipairs(ns.GetTasks(tab)) do
-        if task.type ~= "HEADER" then
+        if task.type ~= "HEADER" and ns.IsTaskRepUnlocked(task) then
             total = total + 1
             if ns.IsTaskDone(task) then
                 done = done + 1
@@ -386,6 +405,16 @@ function ns.ParseTasks(rawText)
                     end
                 end
 
+                local reqRep = nil
+                local reqFac, reqStand = title:match("%[[rR][eE][qQ][rR][eE][pP]:(%d+)[:,]([^%]]+)%]")
+                if reqFac and reqStand then
+                    local minReaction = STANDING_NAME_TO_ID[Trim(reqStand):upper()] or tonumber(reqStand)
+                    if minReaction then
+                        reqRep = { factionID = tonumber(reqFac), minReaction = minReaction }
+                    end
+                    title = Trim(title:gsub("%[[rR][eE][qQ][rR][eE][pP]:%d+[:,][^%]]+%]", "", 1))
+                end
+
                 if title ~= "" then
                     local task = {
                         type = taskType,
@@ -393,6 +422,7 @@ function ns.ParseTasks(rawText)
                         title = title,
                         note = note,
                         wp = wp,
+                        reqRep = reqRep,
                         manualDone = preChecked,
                         autoDone = false,
                     }
@@ -463,8 +493,12 @@ function ns.ExportTasks()
             if task.wp and task.wp.mapID and task.wp.x and task.wp.y then
                 wpTag = string.format("[WP:%d:%.1f:%.1f] ", task.wp.mapID, task.wp.x, task.wp.y)
             end
+            local reqRepTag = ""
+            if task.reqRep and task.reqRep.factionID and task.reqRep.minReaction then
+                reqRepTag = string.format("[REQREP:%d:%d] ", task.reqRep.factionID, task.reqRep.minReaction)
+            end
             local notePart = task.note and (" | " .. task.note) or ""
-            table.insert(lines, string.format("- %s %s%s%s%s", mark, tag, wpTag, task.title, notePart))
+            table.insert(lines, string.format("- %s %s%s%s%s%s", mark, tag, wpTag, reqRepTag, task.title, notePart))
         end
     end
 
@@ -608,7 +642,7 @@ end
 
 function ns.SetNextWaypoint()
     for i, task in ipairs(ns.GetTasks()) do
-        if task.type ~= "HEADER" and not ns.IsTaskDone(task) then
+        if task.type ~= "HEADER" and ns.IsTaskRepUnlocked(task) and not ns.IsTaskDone(task) then
             if task.wp or (task.type == "Q" and task.refId) then
                 return ns.SetTaskWaypoint(i)
             end
