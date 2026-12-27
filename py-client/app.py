@@ -19,9 +19,15 @@ from lua_io import (
 )
 from prompt_builder import build_full_prompt
 
-BASE_DIR = Path(__file__).resolve().parent
-REPO_ROOT = BASE_DIR.parent
-UI_PATH = BASE_DIR / "ui" / "index.html"
+if getattr(sys, "frozen", False):
+    BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    EXE_DIR = Path(sys.executable).resolve().parent
+    REPO_ROOT = EXE_DIR if (EXE_DIR / "AITodo").exists() else EXE_DIR.parent
+    UI_PATH = BUNDLE_DIR / "ui" / "index.html"
+else:
+    BASE_DIR = Path(__file__).resolve().parent
+    REPO_ROOT = BASE_DIR.parent
+    UI_PATH = BASE_DIR / "ui" / "index.html"
 
 
 class CompanionApi:
