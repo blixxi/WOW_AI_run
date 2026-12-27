@@ -164,7 +164,10 @@ local function AcquireRow(index)
             GameTooltip:Show()
             return
         end
-        if self.task.type == "HEADER" then return end
+        if self.task.type == "HEADER" then
+            self.bg:SetColorTexture(1, 1, 1, 0.06)
+            return
+        end
         self.bg:SetColorTexture(1, 1, 1, 0.06)
 
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -228,6 +231,12 @@ local function AcquireRow(index)
                     ns.RefreshUI()
                 end
             end
+            return
+        end
+        if self.task.type == "HEADER" and button == "LeftButton" and self.task.collapseKey then
+            AITodoDB.settings.collapsedHeaders = AITodoDB.settings.collapsedHeaders or {}
+            AITodoDB.settings.collapsedHeaders[self.task.collapseKey] = not AITodoDB.settings.collapsedHeaders[self.task.collapseKey]
+            ns.RefreshUI()
             return
         end
         if not self.taskIndex or self.task.type == "HEADER" or self.task.type == "ZONE_ITEM" then return end
@@ -309,13 +318,36 @@ function ns.RefreshUI()
     if contentWidth < 50 then contentWidth = (settings.width or 330) - (PAD * 2) end
     contentFrame:SetWidth(contentWidth)
 
+    -- Precompute per-header progress counts (only unlocked tasks)
+    local headerStats = {}
+    local activeHeaderIdx = nil
+    for i, task in ipairs(tasks) do
+        if task.type == "HEADER" then
+            activeHeaderIdx = i
+            headerStats[i] = { done = 0, total = 0 }
+        elseif activeHeaderIdx and (not ns.IsTaskUnlocked or ns.IsTaskUnlocked(task)) then
+            headerStats[activeHeaderIdx].total = headerStats[activeHeaderIdx].total + 1
+            if ns.IsTaskDone(task) then
+                headerStats[activeHeaderIdx].done = headerStats[activeHeaderIdx].done + 1
+            end
+        end
+    end
+
+    local currentSectionCollapsed = false
     for i, task in ipairs(tasks) do
         local isDone = ns.IsTaskDone(task)
         local shouldShow = true
-        if task.type ~= "HEADER" and ns.IsTaskRepUnlocked and not ns.IsTaskRepUnlocked(task) then
-            shouldShow = false
-        elseif settings.hideCompleted and task.type ~= "HEADER" and isDone then
-            shouldShow = false
+        if task.type == "HEADER" then
+            local cKey = activeTab .. ":" .. (task.title or "")
+            currentSectionCollapsed = (settings.collapsedHeaders and settings.collapsedHeaders[cKey]) == true
+        else
+            if currentSectionCollapsed then
+                shouldShow = false
+            elseif ns.IsTaskUnlocked and not ns.IsTaskUnlocked(task) then
+                shouldShow = false
+            elseif settings.hideCompleted and isDone then
+                shouldShow = false
+            end
         end
 
         if shouldShow then
@@ -329,13 +361,23 @@ function ns.RefreshUI()
             row:SetPoint("TOPRIGHT", contentFrame, "TOPRIGHT", 0, -yOffset)
 
             if task.type == "HEADER" then
+                local cKey = activeTab .. ":" .. (task.title or "")
+                local isCollapsed = (settings.collapsedHeaders and settings.collapsedHeaders[cKey]) == true
+                local arrow = isCollapsed and "[+]" or "[-]"
+                local st = headerStats[i]
+                local label = string.format("%s %s", arrow, task.title)
+                if st and st.total > 0 then
+                    local cntColor = (st.done == st.total) and "|cff4ade80" or "|cff9ca3af"
+                    label = string.format("%s %s %s(%d/%d)|r", arrow, task.title, cntColor, st.done, st.total)
+                end
+                row.task = { type = "HEADER", title = task.title, collapseKey = cKey }
                 row.check:Hide()
                 row.badge:SetText("")
                 row.badge:SetWidth(1)
                 row.text:ClearAllPoints()
                 row.text:SetPoint("LEFT", row, "LEFT", 4, 0)
                 row.text:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-                row.text:SetText(task.title)
+                row.text:SetText(label)
                 row.text:SetTextColor(0.33, 0.80, 1.0)
                 row.divider:Show()
             else

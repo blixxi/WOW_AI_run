@@ -186,6 +186,9 @@ local function EnsureDB()
     if type(AITodoDB.settings) ~= "table" then
         AITodoDB.settings = {}
     end
+    if type(AITodoDB.settings.collapsedHeaders) ~= "table" then
+        AITodoDB.settings.collapsedHeaders = {}
+    end
     for k, v in pairs(DEFAULT_SETTINGS) do
         if AITodoDB.settings[k] == nil then
             AITodoDB.settings[k] = v
