@@ -399,6 +399,7 @@ def run_app() -> None:
     split.Orientation = Orientation.Vertical
     split.SplitterWidth = 4
     split.BackColor = Color.FromArgb(38, 46, 61)
+    split.Size = Size(1380, 820)
     split.Panel1MinSize = 440
     split.Panel2MinSize = 440
     split.SplitterDistance = 530
