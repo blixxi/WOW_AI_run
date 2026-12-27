@@ -324,9 +324,9 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
     [void]$sb.AppendLine("- [I:ItemID] Item-Name | Quelle")
     [void]$sb.AppendLine("- [REP:FactionID] Fraktion / Ruf-Ziel | Hinweis")
     [void]$sb.AppendLine("- Manuelle Aufgabe | Hinweis")
-    [void]$sb.AppendLine("Gruppen koennen mit '# Ueberschrift' getrennt werden. [WP:MapID:X:Y] ist optional, wenn genaue Koordinaten bekannt sind.")
+    [void]$sb.AppendLine("Strukturiere die Liste mit '# Hauptgruppe / Fraktionsname' als Obermenue und '## Untergruppe' (z. B. '## Vorquests', '## Dailies: ...') darunter. [WP:MapID:X:Y] ist optional, wenn genaue Koordinaten bekannt sind.")
     [void]$sb.AppendLine("Falls eine Quest/Daily erst ab einer bestimmten Rufstufe verfuegbar ist, fuege [REQREP:FactionID:Stufe] vor dem Titel ein (1=Hasserfuellt, 2=Feindselig, 3=Unfreundlich, 4=Neutral, 5=Freundlich, 6=Wohlwollend, 7=Respektvoll, 8=Ehrfuerchtig) - das Addon blendet sie automatisch aus, bis der Ruf erreicht ist.")
-    [void]$sb.AppendLine("Falls eine Fraktion oder Daily eine einmalige Vorquest-Reihe benoetigt: fuege zuerst eine Gruppe '# Vorquests (einmalig)' mit allen noetigen [Q:QuestID] Schritten ein und tagge abhaengige Dailies mit [PREQ:LetzteVorquestID] (das Addon blendet die Dailies aus, bis die Vorquest erledigt ist).")
+    [void]$sb.AppendLine("Falls eine Fraktion oder Daily eine einmalige Vorquest-Reihe benoetigt: fuege zuerst eine Untergruppe '## Vorquests (einmalig)' mit allen noetigen [Q:QuestID] Schritten ein und tagge abhaengige Dailies mit [PREQ:LetzteVorquestID] (das Addon blendet die Dailies aus, bis die Vorquest erledigt ist).")
     [void]$sb.AppendLine("Ziel-Tab in AITodo: $targetTab")
     if ($factionFocus -and $factionFocus -ne "Frei / Keine") {
         $standingNote = if ($repStanding -and $repStanding -ne "Auto (aus WoW)") { " (Aktuelle Rufstufe: $repStanding)" } else { "" }
@@ -1068,7 +1068,7 @@ $BtnPresetDaily.Add_Click({
     $standing = if ($CmbRepStanding.SelectedItem) { [string]$CmbRepStanding.SelectedItem.Content } else { "Auto (aus WoW)" }
     if ($focus -and $focus -ne "Frei / Keine") {
         $standInfo = if ($standing -ne "Auto (aus WoW)") { " auf Rufstufe '$standing'" } else { " passend zur aktuellen Rufstufe" }
-        $TxtPrompt.Text = "Gib mir ALLE aktuell verfuegbaren Daily-Quests$standInfo fuer die Fraktion '$focus' sowie das [REP:FactionID] Ziel (ich entscheide dann selbst, welche ich davon mache). Falls eine Vorquest-Reihe noetig ist, fuege sie oben als '# Vorquests (einmalig)' mit [Q:ID] ein und nutze [PREQ:ID] bei den Dailies."
+        $TxtPrompt.Text = "Gib mir ALLE aktuell verfuegbaren Daily-Quests$standInfo fuer die Fraktion '$focus' sowie das [REP:FactionID] Ziel (ich entscheide dann selbst, welche ich davon mache). Nutze '# $focus' als Obermenue und '## ...' fuer Untergruppen (z. B. '## Vorquests (einmalig)' mit [Q:ID] und [PREQ:ID] bei abhaengigen Dailies)."
     } else {
         $TxtPrompt.Text = "Gib mir ALLE sinnvollen Daily- oder Weekly-Aufgaben, die meine aktuellen Run-Charaktere auf ihrem Level und ihrer Rufstufe bereits annehmen koennen."
     }

@@ -318,30 +318,53 @@ function ns.RefreshUI()
     if contentWidth < 50 then contentWidth = (settings.width or 330) - (PAD * 2) end
     contentFrame:SetWidth(contentWidth)
 
-    -- Precompute per-header progress counts (only unlocked tasks)
+    -- Precompute per-header progress counts (supports Level 1 '#' and Level 2 '##')
     local headerStats = {}
-    local activeHeaderIdx = nil
+    local activeL1Idx = nil
+    local activeL2Idx = nil
     for i, task in ipairs(tasks) do
         if task.type == "HEADER" then
-            activeHeaderIdx = i
             headerStats[i] = { done = 0, total = 0 }
-        elseif activeHeaderIdx and (not ns.IsTaskUnlocked or ns.IsTaskUnlocked(task)) then
-            headerStats[activeHeaderIdx].total = headerStats[activeHeaderIdx].total + 1
-            if ns.IsTaskDone(task) then
-                headerStats[activeHeaderIdx].done = headerStats[activeHeaderIdx].done + 1
+            if task.level == 2 then
+                activeL2Idx = i
+            else
+                activeL1Idx = i
+                activeL2Idx = nil
+            end
+        elseif not ns.IsTaskUnlocked or ns.IsTaskUnlocked(task) then
+            local isDoneTask = ns.IsTaskDone(task)
+            if activeL1Idx then
+                headerStats[activeL1Idx].total = headerStats[activeL1Idx].total + 1
+                if isDoneTask then headerStats[activeL1Idx].done = headerStats[activeL1Idx].done + 1 end
+            end
+            if activeL2Idx then
+                headerStats[activeL2Idx].total = headerStats[activeL2Idx].total + 1
+                if isDoneTask then headerStats[activeL2Idx].done = headerStats[activeL2Idx].done + 1 end
             end
         end
     end
 
-    local currentSectionCollapsed = false
+    local l1Collapsed = false
+    local l2Collapsed = false
     for i, task in ipairs(tasks) do
         local isDone = ns.IsTaskDone(task)
         local shouldShow = true
         if task.type == "HEADER" then
-            local cKey = activeTab .. ":" .. (task.title or "")
-            currentSectionCollapsed = (settings.collapsedHeaders and settings.collapsedHeaders[cKey]) == true
+            local lvl = (task.level == 2) and 2 or 1
+            local cKey = string.format("%s:%d:%s", activeTab, lvl, task.title or "")
+            local isCol = (settings.collapsedHeaders and settings.collapsedHeaders[cKey]) == true
+            if lvl == 1 then
+                l1Collapsed = isCol
+                l2Collapsed = false
+            else
+                if l1Collapsed then
+                    shouldShow = false
+                else
+                    l2Collapsed = isCol
+                end
+            end
         else
-            if currentSectionCollapsed then
+            if l1Collapsed or l2Collapsed then
                 shouldShow = false
             elseif ns.IsTaskUnlocked and not ns.IsTaskUnlocked(task) then
                 shouldShow = false
@@ -361,7 +384,8 @@ function ns.RefreshUI()
             row:SetPoint("TOPRIGHT", contentFrame, "TOPRIGHT", 0, -yOffset)
 
             if task.type == "HEADER" then
-                local cKey = activeTab .. ":" .. (task.title or "")
+                local lvl = (task.level == 2) and 2 or 1
+                local cKey = string.format("%s:%d:%s", activeTab, lvl, task.title or "")
                 local isCollapsed = (settings.collapsedHeaders and settings.collapsedHeaders[cKey]) == true
                 local arrow = isCollapsed and "[+]" or "[-]"
                 local st = headerStats[i]
@@ -375,10 +399,14 @@ function ns.RefreshUI()
                 row.badge:SetText("")
                 row.badge:SetWidth(1)
                 row.text:ClearAllPoints()
-                row.text:SetPoint("LEFT", row, "LEFT", 4, 0)
+                row.text:SetPoint("LEFT", row, "LEFT", (lvl == 2) and 14 or 4, 0)
                 row.text:SetPoint("RIGHT", row, "RIGHT", -4, 0)
                 row.text:SetText(label)
-                row.text:SetTextColor(0.33, 0.80, 1.0)
+                if lvl == 2 then
+                    row.text:SetTextColor(0.60, 0.82, 0.96)
+                else
+                    row.text:SetTextColor(0.33, 0.80, 1.0)
+                end
                 row.divider:Show()
             else
                 row.check:Show()

@@ -367,10 +367,13 @@ function ns.ParseTasks(rawText)
         local clean = Trim(line)
         if clean ~= "" then
             if clean:sub(1, 1) == "#" then
+                local hashes = clean:match("^(#+)")
+                local headerLevel = (hashes and #hashes >= 2) and 2 or 1
                 local headerTitle = Trim(clean:gsub("^#+%s*", ""))
                 if headerTitle ~= "" then
                     table.insert(parsed, {
                         type = "HEADER",
+                        level = headerLevel,
                         title = headerTitle,
                     })
                 end
@@ -510,8 +513,11 @@ function ns.ExportTasks()
 
     for _, task in ipairs(tasks) do
         if task.type == "HEADER" then
-            table.insert(lines, "")
-            table.insert(lines, "# " .. task.title)
+            local prefix = (task.level == 2) and "## " or "# "
+            if task.level ~= 2 then
+                table.insert(lines, "")
+            end
+            table.insert(lines, prefix .. task.title)
         else
             local mark = ns.IsTaskDone(task) and "[x]" or "[ ]"
             local tag = ""
