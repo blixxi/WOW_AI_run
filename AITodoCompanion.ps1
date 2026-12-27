@@ -648,12 +648,37 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
                             <TextBlock Grid.Column="3" Text="Fraktion:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
                             <ComboBox x:Name="CmbFactionFocus" Grid.Column="4" Height="24" IsEditable="True">
                                 <ComboBoxItem Content="Frei / Keine" IsSelected="True"/>
-                                <ComboBoxItem Content="Netherschwingen (Scherbenwelt)"/>
-                                <ComboBoxItem Content="Argentumturnier (Nordend)"/>
-                                <ComboBoxItem Content="Die Angler (Pandaria)"/>
-                                <ComboBoxItem Content="Soehne Hodirs (Nordend)"/>
-                                <ComboBoxItem Content="Orakel / Wildherzen (Nordend)"/>
-                                <ComboBoxItem Content="Die Klaxxi (Pandaria)"/>
+                                <ComboBoxItem Content="[Classic] Argentumdaemmerung"/>
+                                <ComboBoxItem Content="[Classic] Zirkel des Cenarius"/>
+                                <ComboBoxItem Content="[Classic] Thoriumbruderschaft"/>
+                                <ComboBoxItem Content="[Classic] Holzschlundfeste"/>
+                                <ComboBoxItem Content="[Classic] Dampfdruckkartell (Beutebucht / Gadgetzan)"/>
+                                <ComboBoxItem Content="[Classic] Blutsegelbukaniere"/>
+                                <ComboBoxItem Content="[Classic] Wintersaeblerausbilder / Gifthautravasaurus"/>
+                                <ComboBoxItem Content="[TBC] Netherschwingen"/>
+                                <ComboBoxItem Content="[TBC] Himmelswache der Sha'tari"/>
+                                <ComboBoxItem Content="[TBC] Ogri'la"/>
+                                <ComboBoxItem Content="[TBC] Zerschmetterte Sonne"/>
+                                <ComboBoxItem Content="[TBC] Expedition des Cenarius"/>
+                                <ComboBoxItem Content="[TBC] Sporeggar"/>
+                                <ComboBoxItem Content="[TBC] Konsortium"/>
+                                <ComboBoxItem Content="[TBC] Kurenai / Mag'har"/>
+                                <ComboBoxItem Content="[TBC] Die Aldor / Die Seher"/>
+                                <ComboBoxItem Content="[TBC] Ehrenfeste / Thrallmar"/>
+                                <ComboBoxItem Content="[TBC] Unteres Viertel"/>
+                                <ComboBoxItem Content="[TBC] Die Sha'tar"/>
+                                <ComboBoxItem Content="[TBC] Hueter der Zeit"/>
+                                <ComboBoxItem Content="[TBC] Das Violette Auge"/>
+                                <ComboBoxItem Content="[WotLK] Argentumturnier (Silberbund / Sonnenhaescher)"/>
+                                <ComboBoxItem Content="[WotLK] Die Soehne Hodirs"/>
+                                <ComboBoxItem Content="[WotLK] Die Orakel"/>
+                                <ComboBoxItem Content="[WotLK] Stamm der Wildherzen"/>
+                                <ComboBoxItem Content="[WotLK] Die Kalu'ak"/>
+                                <ComboBoxItem Content="[WotLK] Kirin Tor"/>
+                                <ComboBoxItem Content="[WotLK] Wyrmruhpakt"/>
+                                <ComboBoxItem Content="[WotLK] Ritter der Schwarzen Klinge"/>
+                                <ComboBoxItem Content="[WotLK] Argentumkreuzzug"/>
+                                <ComboBoxItem Content="[WotLK] Vorhut der Allianz / Expedition der Horde"/>
                             </ComboBox>
                             <TextBlock Grid.Column="6" Text="Ruf:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
                             <ComboBox x:Name="CmbRepStanding" Grid.Column="7" Height="24">
