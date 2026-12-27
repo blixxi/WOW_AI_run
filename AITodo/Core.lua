@@ -226,15 +226,26 @@ local STANDING_NAME_TO_ID = {
     ["8"] = 8, ["EXALTED"] = 8, ["EHRFUERCHTIG"] = 8, ["EHRFÜRCHTIG"] = 8,
 }
 
+function ns.IsTaskUnlocked(task)
+    if not task then return true end
+    if task.reqRep and task.reqRep.factionID and task.reqRep.minReaction then
+        local rep = ns.GetReputationProgress(task.reqRep.factionID)
+        if rep and (rep.reaction or 0) < task.reqRep.minReaction then
+            return false
+        end
+    end
+    if type(task.preq) == "table" and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
+        for _, qid in ipairs(task.preq) do
+            if not C_QuestLog.IsQuestFlaggedCompleted(qid) then
+                return false
+            end
+        end
+    end
+    return true
+end
+
 function ns.IsTaskRepUnlocked(task)
-    if not task or not task.reqRep or not task.reqRep.factionID or not task.reqRep.minReaction then
-        return true
-    end
-    local rep = ns.GetReputationProgress(task.reqRep.factionID)
-    if not rep then
-        return true
-    end
-    return (rep.reaction or 0) >= task.reqRep.minReaction
+    return ns.IsTaskUnlocked(task)
 end
 
 function ns.CheckAutoCompletion(task)
@@ -418,6 +429,17 @@ function ns.ParseTasks(rawText)
                     title = Trim(title:gsub("%[[rR][eE][qQ][rR][eE][pP]:%d+[:,][^%]]+%]", "", 1))
                 end
 
+                local preq = nil
+                local preqList = title:match("%[[pP][rR][eE][qQ]:([%d,]+)%]")
+                if preqList then
+                    preq = {}
+                    for qStr in preqList:gmatch("%d+") do
+                        table.insert(preq, tonumber(qStr))
+                    end
+                    if #preq == 0 then preq = nil end
+                    title = Trim(title:gsub("%[[pP][rR][eE][qQ]:[%d,]+%]", "", 1))
+                end
+
                 if title ~= "" then
                     local task = {
                         type = taskType,
@@ -426,6 +448,7 @@ function ns.ParseTasks(rawText)
                         note = note,
                         wp = wp,
                         reqRep = reqRep,
+                        preq = preq,
                         manualDone = preChecked,
                         autoDone = false,
                     }
@@ -500,8 +523,16 @@ function ns.ExportTasks()
             if task.reqRep and task.reqRep.factionID and task.reqRep.minReaction then
                 reqRepTag = string.format("[REQREP:%d:%d] ", task.reqRep.factionID, task.reqRep.minReaction)
             end
+            local preqTag = ""
+            if type(task.preq) == "table" and #task.preq > 0 then
+                local strIds = {}
+                for _, qid in ipairs(task.preq) do
+                    table.insert(strIds, tostring(qid))
+                end
+                preqTag = string.format("[PREQ:%s] ", table.concat(strIds, ","))
+            end
             local notePart = task.note and (" | " .. task.note) or ""
-            table.insert(lines, string.format("- %s %s%s%s%s%s", mark, tag, wpTag, reqRepTag, task.title, notePart))
+            table.insert(lines, string.format("- %s %s%s%s%s%s%s", mark, tag, wpTag, reqRepTag, preqTag, task.title, notePart))
         end
     end
 
