@@ -26,6 +26,8 @@ local PAD = 8
 local mainFrame
 local headerFrame
 local tabBarFrame
+local resetBarFrame
+local resetBarText
 local tabButtons = {}
 local titleText
 local progressText
@@ -297,6 +299,7 @@ function ns.RefreshUI()
 
     if settings.collapsed then
         tabBarFrame:Hide()
+        resetBarFrame:Hide()
         scrollFrame:Hide()
         emptyText:Hide()
         mainFrame:SetHeight(HEADER_HEIGHT)
@@ -305,6 +308,19 @@ function ns.RefreshUI()
         tabBarFrame:Show()
         scrollFrame:Show()
         mainFrame:SetHeight(settings.height or 380)
+    end
+
+    local resetLabel = ns.GetResetRemainingText and ns.GetResetRemainingText(activeTab) or nil
+    scrollFrame:ClearAllPoints()
+    if resetLabel then
+        resetBarText:SetText(resetLabel)
+        resetBarFrame:Show()
+        scrollFrame:SetPoint("TOPLEFT", resetBarFrame, "BOTTOMLEFT", PAD, -4)
+        scrollFrame:SetPoint("BOTTOMRIGHT", mainFrame, "BOTTOMRIGHT", -PAD, 6)
+    else
+        resetBarFrame:Hide()
+        scrollFrame:SetPoint("TOPLEFT", tabBarFrame, "BOTTOMLEFT", PAD, -6)
+        scrollFrame:SetPoint("BOTTOMRIGHT", mainFrame, "BOTTOMRIGHT", -PAD, 6)
     end
 
     -- Hide all pooled rows first
@@ -773,6 +789,17 @@ function ns.InitUI()
         end
         tabButtons[td.key] = tBtn
     end
+
+    -- Reset countdown bar (visible on Daily / Weekly)
+    resetBarFrame = CreateFrame("Frame", nil, mainFrame)
+    resetBarFrame:SetHeight(16)
+    resetBarFrame:SetPoint("TOPLEFT", tabBarFrame, "BOTTOMLEFT", 0, -2)
+    resetBarFrame:SetPoint("TOPRIGHT", tabBarFrame, "BOTTOMRIGHT", 0, -2)
+    resetBarFrame:Hide()
+
+    resetBarText = resetBarFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    resetBarText:SetPoint("LEFT", resetBarFrame, "LEFT", 10, 0)
+    resetBarText:SetTextColor(0.58, 0.64, 0.72)
 
     -- Scrollable task list (clean mousewheel scroll without heavy scrollbar)
     scrollFrame = CreateFrame("ScrollFrame", nil, mainFrame)

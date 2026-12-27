@@ -94,6 +94,37 @@ function ns.GetTasks(tab)
     return AITodoDB.tasksByRegion[r]
 end
 
+function ns.GetResetRemainingText(tab)
+    local target = tab or ns.GetActiveTab()
+    local secs = nil
+    local fmt = nil
+    if target == "DAILY" then
+        secs = GetQuestResetTime and GetQuestResetTime() or nil
+        fmt = ns.L.RESET_DAILY_IN
+    elseif target == "WEEKLY" then
+        secs = C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and C_DateAndTime.GetSecondsUntilWeeklyReset() or nil
+        fmt = ns.L.RESET_WEEKLY_IN
+    end
+    if not secs or not fmt then return nil end
+
+    secs = math.max(0, math.floor(secs))
+    local days = math.floor(secs / 86400)
+    local hours = math.floor((secs % 86400) / 3600)
+    local mins = math.floor((secs % 3600) / 60)
+
+    local timeStr
+    if days > 0 then
+        timeStr = string.format(ns.L.TIME_DAY_HOUR, days, hours)
+    elseif hours > 0 then
+        timeStr = string.format(ns.L.TIME_HOUR_MIN, hours, mins)
+    elseif mins > 0 then
+        timeStr = string.format(ns.L.TIME_MIN, mins)
+    else
+        timeStr = ns.L.TIME_LESS_MIN
+    end
+    return string.format(fmt, timeStr)
+end
+
 function ns.CheckDailyWeeklyResets()
     if not AITodoDB or not time then return false end
     local now = time()
@@ -985,6 +1016,15 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         end
         if ns.InitUI then
             ns.InitUI()
+        end
+        if C_Timer and C_Timer.NewTicker then
+            C_Timer.NewTicker(60, function()
+                local active = ns.GetActiveTab()
+                if active == "DAILY" or active == "WEEKLY" then
+                    ns.CheckDailyWeeklyResets()
+                    if ns.RefreshUI then ns.RefreshUI() end
+                end
+            end)
         end
     elseif event == "QUEST_ACCEPTED" then
         if AITodoDB and AITodoDB.settings and AITodoDB.settings.autoNav and arg1 then
