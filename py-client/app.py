@@ -348,7 +348,7 @@ def main() -> None:
     agent_win = webview.create_window(
         title="AI Agent — WebView",
         url=agent_url,
-        x=608,
+        x=606,
         y=50,
         width=840,
         height=800,
@@ -356,6 +356,37 @@ def main() -> None:
         background_color="#0F1218",
     )
     api.set_windows(main_win, agent_win)
+
+    closing_flag = {"active": False}
+
+    def on_main_moved(x: int, y: int) -> None:
+        if closing_flag["active"]:
+            return
+        try:
+            agent_win.move(int(x) + int(main_win.width) + 6, int(y))
+        except Exception:
+            pass
+
+    def on_main_resized(width: int, height: int) -> None:
+        if closing_flag["active"]:
+            return
+        try:
+            agent_win.move(int(main_win.x) + int(width) + 6, int(main_win.y))
+            agent_win.resize(int(agent_win.width), int(height))
+        except Exception:
+            pass
+
+    def on_main_closed() -> None:
+        closing_flag["active"] = True
+        try:
+            agent_win.destroy()
+        except Exception:
+            pass
+
+    main_win.events.moved += on_main_moved
+    main_win.events.resized += on_main_resized
+    main_win.events.closed += on_main_closed
+
     webview.start(private_mode=False, storage_path=str(WEBVIEW_PROFILE), debug=False)
 
 
