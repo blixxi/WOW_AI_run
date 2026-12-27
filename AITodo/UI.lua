@@ -207,7 +207,14 @@ local function AcquireRow(index)
         if self.task.type == "REP" and self.task.refId and ns.GetReputationProgress then
             local rep = ns.GetReputationProgress(self.task.refId)
             if rep then
-                local repStr = rep.exalted and rep.standing or string.format("%s (%d/%d)", rep.standing, rep.cur, rep.max)
+                local repStr
+                if rep.exalted then
+                    repStr = rep.standing
+                else
+                    local rem = math.max(0, (rep.max or 0) - (rep.cur or 0))
+                    local nextStand = (ns.L.REP_STANDINGS and ns.L.REP_STANDINGS[(rep.reaction or 0) + 1]) or ""
+                    repStr = string.format(ns.L.REP_TIP_PROGRESS, rep.standing, rep.cur, rep.max, rem, nextStand)
+                end
                 GameTooltip:AddDoubleLine(ns.L.REP_LABEL, repStr, 0.6, 0.6, 0.65, 0.22, 0.74, 0.97)
             end
         end
@@ -454,7 +461,20 @@ function ns.RefreshUI()
                     row.text:SetPoint("RIGHT", row, "RIGHT", -6, 0)
                 end
 
-                row.text:SetText(task.title)
+                local displayTitle = task.title
+                if task.type == "REP" and task.refId and ns.GetReputationProgress then
+                    local rep = ns.GetReputationProgress(task.refId)
+                    if rep then
+                        if rep.exalted then
+                            displayTitle = string.format(ns.L.REP_ROW_EXALTED, task.title, rep.standing)
+                        else
+                            local rem = math.max(0, (rep.max or 0) - (rep.cur or 0))
+                            displayTitle = string.format(ns.L.REP_ROW_PROGRESS, task.title, rep.standing, rem)
+                        end
+                    end
+                end
+
+                row.text:SetText(displayTitle)
                 if isDone then
                     row.text:SetTextColor(0.45, 0.48, 0.54)
                 else

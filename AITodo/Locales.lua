@@ -17,6 +17,9 @@ local LOCALES = {
         TAB_WEEKLY = "Weekly",
 
         REP_LABEL = "Standing:",
+        REP_ROW_PROGRESS = "%s (%s · %d left)",
+        REP_ROW_EXALTED = "%s (%s)",
+        REP_TIP_PROGRESS = "%s (%d/%d) - %d to %s",
         REP_STANDINGS = {
             [1] = "Hated",
             [2] = "Hostile",
@@ -123,6 +126,9 @@ local LOCALES = {
         TAB_WEEKLY = "Weekly",
 
         REP_LABEL = "Ruf:",
+        REP_ROW_PROGRESS = "%s (%s · noch %d)",
+        REP_ROW_EXALTED = "%s (%s)",
+        REP_TIP_PROGRESS = "%s (%d/%d) - noch %d bis %s",
         REP_STANDINGS = {
             [1] = "Hasserfüllt",
             [2] = "Feindselig",
