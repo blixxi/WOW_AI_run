@@ -164,6 +164,13 @@ function Parse-AITodoLua($filePath, $regionFilter = "Alle") {
                 foreach ($pm in $profMatches) { $profs += $pm.Groups[1].Value }
             }
 
+            $reps = @()
+            $repBody = Get-LuaKeyTableBody $body "reps"
+            if ($repBody) {
+                $repMatches = [regex]::Matches($repBody, '"([^"]+)"')
+                foreach ($rm in $repMatches) { $reps += $rm.Groups[1].Value }
+            }
+
             $result.Chars += [PSCustomObject]@{
                 Key         = $key
                 Region      = $region
@@ -175,6 +182,7 @@ function Parse-AITodoLua($filePath, $regionFilter = "Alle") {
                 Zone        = $zone
                 MapID       = $mapID
                 Professions = ($profs -join ", ")
+                Reps        = ($reps -join "; ")
                 InRun       = $inRun
             }
         }
@@ -301,7 +309,7 @@ function Write-PendingImportToLua($filePath, $todoText, $charsState, $regionFilt
     [System.IO.File]::WriteAllText($filePath, $raw, [System.Text.Encoding]::UTF8)
 }
 
-function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab = "RUN", $factionFocus = "") {
+function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab = "RUN", $factionFocus = "", $repStanding = "") {
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine("Du bist ein WoW Retail AllTheThings (ATT) Fresh-Account Completionist Coach.")
     [void]$sb.AppendLine("Antworte AUSSCHLIESSLICH mit der Aufgabenliste in einem ```text Codeblock im exakten AITodo-Format (keine Einleitung, keine Erklaerungen ausserhalb des Codeblocks).")
@@ -319,7 +327,8 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
     [void]$sb.AppendLine("Gruppen koennen mit '# Ueberschrift' getrennt werden. [WP:MapID:X:Y] ist optional, wenn genaue Koordinaten bekannt sind.")
     [void]$sb.AppendLine("Ziel-Tab in AITodo: $targetTab")
     if ($factionFocus -and $factionFocus -ne "Frei / Keine") {
-        [void]$sb.AppendLine("Fraktions-Fokus fuer Dailies/Ruf: $factionFocus")
+        $standingNote = if ($repStanding -and $repStanding -ne "Auto (aus WoW)") { " (Aktuelle Rufstufe: $repStanding)" } else { "" }
+        [void]$sb.AppendLine("Fraktions-Fokus fuer Dailies/Ruf: $factionFocus$standingNote")
     }
     [void]$sb.AppendLine("")
 
@@ -329,7 +338,8 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
     } else {
         foreach ($c in $selectedChars) {
             $profStr = if ($c.Professions) { " | Berufe: $($c.Professions)" } else { "" }
-            [void]$sb.AppendLine("- $($c.Key): Level $($c.Level) $($c.Race) $($c.Class) in $($c.Zone) (MapID: $($c.MapID))$profStr")
+            $repStr = if ($c.Reps) { " | Ruf: $($c.Reps)" } else { "" }
+            [void]$sb.AppendLine("- $($c.Key): Level $($c.Level) $($c.Race) $($c.Class) in $($c.Zone) (MapID: $($c.MapID))$profStr$repStr")
         }
     }
     [void]$sb.AppendLine("")
@@ -620,10 +630,13 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="100"/>
-                                <ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="85"/>
+                                <ColumnDefinition Width="10"/>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="118"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="Ziel-Tab:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
                             <ComboBox x:Name="CmbTargetTab" Grid.Column="1" Height="24">
@@ -631,7 +644,7 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
                                 <ComboBoxItem Content="DAILY"/>
                                 <ComboBoxItem Content="WEEKLY"/>
                             </ComboBox>
-                            <TextBlock Grid.Column="3" Text="Fraktions-Fokus:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
+                            <TextBlock Grid.Column="3" Text="Fraktion:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
                             <ComboBox x:Name="CmbFactionFocus" Grid.Column="4" Height="24" IsEditable="True">
                                 <ComboBoxItem Content="Frei / Keine" IsSelected="True"/>
                                 <ComboBoxItem Content="Netherschwingen (Scherbenwelt)"/>
@@ -640,6 +653,15 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
                                 <ComboBoxItem Content="Soehne Hodirs (Nordend)"/>
                                 <ComboBoxItem Content="Orakel / Wildherzen (Nordend)"/>
                                 <ComboBoxItem Content="Die Klaxxi (Pandaria)"/>
+                            </ComboBox>
+                            <TextBlock Grid.Column="6" Text="Ruf:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
+                            <ComboBox x:Name="CmbRepStanding" Grid.Column="7" Height="24">
+                                <ComboBoxItem Content="Auto (aus WoW)" IsSelected="True"/>
+                                <ComboBoxItem Content="Neutral"/>
+                                <ComboBoxItem Content="Freundlich"/>
+                                <ComboBoxItem Content="Wohlwollend"/>
+                                <ComboBoxItem Content="Respektvoll"/>
+                                <ComboBoxItem Content="Ehrfuerchtig"/>
                             </ComboBox>
                         </Grid>
 
@@ -712,6 +734,7 @@ $BtnPresetDaily  = $window.FindName("BtnPresetDaily")
 $BtnPresetProf   = $window.FindName("BtnPresetProf")
 $CmbTargetTab    = $window.FindName("CmbTargetTab")
 $CmbFactionFocus = $window.FindName("CmbFactionFocus")
+$CmbRepStanding  = $window.FindName("CmbRepStanding")
 $TxtPrompt       = $window.FindName("TxtPrompt")
 $BtnCopyPrompt   = $window.FindName("BtnCopyPrompt")
 $BtnAskGemini    = $window.FindName("BtnAskGemini")
@@ -963,10 +986,12 @@ $BtnPresetZone.Add_Click({
 $BtnPresetDaily.Add_Click({
     $CmbTargetTab.SelectedIndex = 1
     $focus = $CmbFactionFocus.Text
+    $standing = if ($CmbRepStanding.SelectedItem) { [string]$CmbRepStanding.SelectedItem.Content } else { "Auto (aus WoW)" }
     if ($focus -and $focus -ne "Frei / Keine") {
-        $TxtPrompt.Text = "Gib mir die wichtigsten Daily-Quests und das [REP:FactionID] Ziel fuer die Fraktion '$focus', passend zum Level meiner Run-Charaktere."
+        $standInfo = if ($standing -ne "Auto (aus WoW)") { " auf Rufstufe '$standing'" } else { " passend zur aktuellen Rufstufe" }
+        $TxtPrompt.Text = "Gib mir ALLE aktuell verfuegbaren Daily-Quests$standInfo fuer die Fraktion '$focus' sowie das [REP:FactionID] Ziel (ich entscheide dann selbst, welche ich davon mache)."
     } else {
-        $TxtPrompt.Text = "Schlage mir 5 sinnvolle Daily- oder Weekly-Aufgaben vor, die meine aktuellen Run-Charaktere auf ihrem Level schon schaffen koennen."
+        $TxtPrompt.Text = "Gib mir ALLE sinnvollen Daily- oder Weekly-Aufgaben, die meine aktuellen Run-Charaktere auf ihrem Level und ihrer Rufstufe bereits annehmen koennen."
     }
 })
 $BtnPresetProf.Add_Click({
@@ -977,7 +1002,8 @@ $BtnCopyPrompt.Add_Click({
     $selected = Get-SelectedRunChars
     $tTab = if ($CmbTargetTab.SelectedItem) { [string]$CmbTargetTab.SelectedItem.Content } else { "RUN" }
     $fFocus = $CmbFactionFocus.Text
-    $prompt = Build-FullPrompt $script:ParsedData $selected $TxtPrompt.Text $tTab $fFocus
+    $rStand = if ($CmbRepStanding.SelectedItem) { [string]$CmbRepStanding.SelectedItem.Content } else { "Auto (aus WoW)" }
+    $prompt = Build-FullPrompt $script:ParsedData $selected $TxtPrompt.Text $tTab $fFocus $rStand
     [System.Windows.Clipboard]::SetText($prompt)
     Set-Status "Kompletter AI-Prompt (inkl. Run-Chars & Status) in Zwischenablage kopiert!"
 })
@@ -1053,7 +1079,8 @@ $BtnAskGemini.Add_Click({
     $selected = Get-SelectedRunChars
     $tTab = if ($CmbTargetTab.SelectedItem) { [string]$CmbTargetTab.SelectedItem.Content } else { "RUN" }
     $fFocus = $CmbFactionFocus.Text
-    $fullPrompt = Build-FullPrompt $script:ParsedData $selected $TxtPrompt.Text $tTab $fFocus
+    $rStand = if ($CmbRepStanding.SelectedItem) { [string]$CmbRepStanding.SelectedItem.Content } else { "Auto (aus WoW)" }
+    $fullPrompt = Build-FullPrompt $script:ParsedData $selected $TxtPrompt.Text $tTab $fFocus $rStand
 
     $payload = @{
         contents = @(

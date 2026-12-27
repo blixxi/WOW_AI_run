@@ -640,6 +640,36 @@ local function CollectProfessions()
     return profs
 end
 
+local function CollectTrackedReputations()
+    local reps = {}
+    local seen = {}
+    local function AddRep(factionID)
+        local id = tonumber(factionID)
+        if not id or seen[id] then return end
+        local rep = ns.GetReputationProgress(id)
+        if rep then
+            seen[id] = true
+            table.insert(reps, string.format("%s [ID:%d]: %s (%d/%d)", rep.name or "?", id, rep.standing or "", rep.cur or 0, rep.max or 0))
+        end
+    end
+
+    if C_Reputation and C_Reputation.GetWatchedFactionData then
+        local watched = C_Reputation.GetWatchedFactionData()
+        if watched and watched.factionID and watched.factionID > 0 then
+            AddRep(watched.factionID)
+        end
+    end
+
+    for _, tab in ipairs({ "RUN", "DAILY", "WEEKLY" }) do
+        for _, task in ipairs(ns.GetTasks(tab)) do
+            if task.type == "REP" and task.refId then
+                AddRep(task.refId)
+            end
+        end
+    end
+    return reps
+end
+
 function ns.UpdateCurrentCharacter()
     if not AITodoDB or not AITodoDB.chars then return end
     local charKey, name, realm, region = ns.GetCurrentCharKey()
@@ -675,6 +705,7 @@ function ns.UpdateCurrentCharacter()
         zone = zoneName,
         mapID = mapID or 0,
         professions = CollectProfessions(),
+        reps = CollectTrackedReputations(),
         inRun = inRun,
         lastSeen = time and time() or 0,
     }
