@@ -1,11 +1,5 @@
 local _, ns = ...
 
-local BACKDROP_MAIN = {
-    bgFile = "Interface\\Buttons\\WHITE8x8",
-    edgeFile = "Interface\\Buttons\\WHITE8x8",
-    edgeSize = 1,
-}
-
 local TYPE_COLORS = {
     Q = { 0.98, 0.80, 0.08 },
     A = { 0.38, 0.65, 0.98 },
@@ -42,59 +36,8 @@ local exportBtn
 local importBtn
 local navBtn
 local autoNavBtn
-local modalFrame
 
 local rowPool = {}
-
-local function CreateCleanButton(parent, label, width, height, tooltipText, onClick)
-    local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    btn:SetSize(width, height)
-    btn:SetBackdrop(BACKDROP_MAIN)
-    btn:SetBackdropColor(0.14, 0.16, 0.20, 0.9)
-    btn:SetBackdropBorderColor(0.24, 0.27, 0.33, 0.9)
-
-    local fs = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    fs:SetPoint("CENTER")
-    fs:SetText(label)
-    fs:SetTextColor(0.85, 0.88, 0.92)
-    btn.label = fs
-
-    btn:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(0.22, 0.25, 0.31, 1)
-        self:SetBackdropBorderColor(0.35, 0.75, 0.95, 0.9)
-        local resolvedTip = type(tooltipText) == "function" and tooltipText() or tooltipText
-        if resolvedTip then
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(resolvedTip, 1, 1, 1)
-            GameTooltip:Show()
-        end
-    end)
-    btn:SetScript("OnLeave", function(self)
-        if not self.isActive then
-            self:SetBackdropColor(0.14, 0.16, 0.20, 0.9)
-            self:SetBackdropBorderColor(0.24, 0.27, 0.33, 0.9)
-        else
-            self:SetBackdropColor(0.15, 0.35, 0.45, 0.95)
-            self:SetBackdropBorderColor(0.33, 0.80, 1.0, 0.95)
-        end
-        GameTooltip:Hide()
-    end)
-    btn:SetScript("OnClick", onClick)
-    return btn
-end
-
-local function SetButtonActive(btn, active)
-    btn.isActive = active
-    if active then
-        btn:SetBackdropColor(0.15, 0.35, 0.45, 0.95)
-        btn:SetBackdropBorderColor(0.33, 0.80, 1.0, 0.95)
-        btn.label:SetTextColor(1, 1, 1)
-    else
-        btn:SetBackdropColor(0.14, 0.16, 0.20, 0.9)
-        btn:SetBackdropBorderColor(0.24, 0.27, 0.33, 0.9)
-        btn.label:SetTextColor(0.85, 0.88, 0.92)
-    end
-end
 
 local function SavePosition()
     if not mainFrame or not AITodoDB or not AITodoDB.settings then return end
@@ -129,7 +72,7 @@ local function AcquireRow(index)
     row.check = CreateFrame("Frame", nil, row, "BackdropTemplate")
     row.check:SetSize(13, 13)
     row.check:SetPoint("LEFT", row, "LEFT", 4, 0)
-    row.check:SetBackdrop(BACKDROP_MAIN)
+    row.check:SetBackdrop(ns.BACKDROP_MAIN)
 
     row.checkFill = row.check:CreateTexture(nil, "ARTWORK")
     row.checkFill:SetPoint("TOPLEFT", 2, -2)
@@ -294,13 +237,13 @@ function ns.RefreshUI()
             else
                 btn.label:SetText(tm.label)
             end
-            SetButtonActive(btn, activeTab == tm.key)
+            ns.SetButtonActive(btn, activeTab == tm.key)
         end
     end
 
-    SetButtonActive(filterBtn, settings.hideCompleted)
-    SetButtonActive(lockBtn, settings.locked)
-    SetButtonActive(autoNavBtn, settings.autoNav == true)
+    ns.SetButtonActive(filterBtn, settings.hideCompleted)
+    ns.SetButtonActive(lockBtn, settings.locked)
+    ns.SetButtonActive(autoNavBtn, settings.autoNav == true)
     lockBtn.label:SetText(settings.locked and "L" or "U")
     collapseBtn.label:SetText(settings.collapsed and "+" or "-")
 
@@ -560,113 +503,6 @@ function ns.RefreshUI()
     end
 end
 
-local function CreateModal()
-    if modalFrame then return modalFrame end
-
-    modalFrame = CreateFrame("Frame", "AITodoModal", UIParent, "BackdropTemplate")
-    modalFrame:SetSize(480, 340)
-    modalFrame:SetPoint("CENTER")
-    modalFrame:SetFrameStrata("DIALOG")
-    modalFrame:SetBackdrop(BACKDROP_MAIN)
-    modalFrame:SetBackdropColor(0.07, 0.08, 0.10, 0.96)
-    modalFrame:SetBackdropBorderColor(0.28, 0.32, 0.38, 1)
-    modalFrame:SetMovable(true)
-    modalFrame:EnableMouse(true)
-    modalFrame:RegisterForDrag("LeftButton")
-    modalFrame:SetScript("OnDragStart", modalFrame.StartMoving)
-    modalFrame:SetScript("OnDragStop", modalFrame.StopMovingOrSizing)
-    modalFrame:Hide()
-
-    modalFrame.title = modalFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    modalFrame.title:SetPoint("TOPLEFT", modalFrame, "TOPLEFT", 12, -10)
-    modalFrame.title:SetTextColor(0.33, 0.80, 1.0)
-
-    local closeX = CreateCleanButton(modalFrame, "×", 20, 20, function() return ns.L.MODAL_CLOSE end, function()
-        modalFrame:Hide()
-    end)
-    closeX:SetPoint("TOPRIGHT", modalFrame, "TOPRIGHT", -8, -8)
-
-    local boxContainer = CreateFrame("Frame", nil, modalFrame, "BackdropTemplate")
-    boxContainer:SetPoint("TOPLEFT", modalFrame, "TOPLEFT", 12, -36)
-    boxContainer:SetPoint("BOTTOMRIGHT", modalFrame, "BOTTOMRIGHT", -12, 62)
-    boxContainer:SetBackdrop(BACKDROP_MAIN)
-    boxContainer:SetBackdropColor(0.04, 0.05, 0.06, 0.95)
-    boxContainer:SetBackdropBorderColor(0.20, 0.22, 0.26, 1)
-
-    local sf = CreateFrame("ScrollFrame", nil, boxContainer, "UIPanelScrollFrameTemplate")
-    sf:SetPoint("TOPLEFT", boxContainer, "TOPLEFT", 6, -6)
-    sf:SetPoint("BOTTOMRIGHT", boxContainer, "BOTTOMRIGHT", -24, 6)
-
-    local eb = CreateFrame("EditBox", nil, sf)
-    eb:SetMultiLine(true)
-    eb:SetFontObject(ChatFontNormal)
-    eb:SetWidth(420)
-    eb:SetAutoFocus(false)
-    eb:SetScript("OnEscapePressed", function()
-        modalFrame:Hide()
-    end)
-    sf:SetScrollChild(eb)
-    modalFrame.editBox = eb
-
-    boxContainer:SetScript("OnMouseDown", function()
-        eb:SetFocus()
-    end)
-
-    modalFrame.hint = modalFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    modalFrame.hint:SetPoint("BOTTOMLEFT", modalFrame, "BOTTOMLEFT", 12, 42)
-    modalFrame.hint:SetPoint("BOTTOMRIGHT", modalFrame, "BOTTOMRIGHT", -12, 42)
-    modalFrame.hint:SetJustifyH("LEFT")
-    modalFrame.hint:SetTextColor(0.55, 0.58, 0.64)
-
-    modalFrame.replaceBtn = CreateCleanButton(modalFrame, ns.L.MODAL_REPLACE, 90, 24, function() return ns.L.MODAL_REPLACE_TIP end, function()
-        local count = ns.ImportTasks(eb:GetText(), false)
-        if count > 0 then
-            modalFrame:Hide()
-        end
-    end)
-    modalFrame.replaceBtn:SetPoint("BOTTOMLEFT", modalFrame, "BOTTOMLEFT", 12, 10)
-
-    modalFrame.appendBtn = CreateCleanButton(modalFrame, ns.L.MODAL_APPEND, 90, 24, function() return ns.L.MODAL_APPEND_TIP end, function()
-        local count = ns.ImportTasks(eb:GetText(), true)
-        if count > 0 then
-            modalFrame:Hide()
-        end
-    end)
-    modalFrame.appendBtn:SetPoint("LEFT", modalFrame.replaceBtn, "RIGHT", 8, 0)
-
-    modalFrame.cancelBtn = CreateCleanButton(modalFrame, ns.L.MODAL_CLOSE, 90, 24, nil, function()
-        modalFrame:Hide()
-    end)
-    modalFrame.cancelBtn:SetPoint("BOTTOMRIGHT", modalFrame, "BOTTOMRIGHT", -12, 10)
-
-    return modalFrame
-end
-
-function ns.ShowModal(mode)
-    local modal = CreateModal()
-    modal.replaceBtn.label:SetText(ns.L.MODAL_REPLACE)
-    modal.appendBtn.label:SetText(ns.L.MODAL_APPEND)
-    modal.cancelBtn.label:SetText(ns.L.MODAL_CLOSE)
-    if mode == "EXPORT" then
-        modal.title:SetText(ns.L.MODAL_EXPORT_TITLE)
-        modal.hint:SetText(ns.L.MODAL_EXPORT_HINT)
-        modal.replaceBtn:Hide()
-        modal.appendBtn:Hide()
-        modal.editBox:SetText(ns.ExportTasks())
-        modal:Show()
-        modal.editBox:SetFocus()
-        modal.editBox:HighlightText()
-    else
-        modal.title:SetText(ns.L.MODAL_IMPORT_TITLE)
-        modal.hint:SetText(ns.L.MODAL_IMPORT_HINT)
-        modal.replaceBtn:Show()
-        modal.appendBtn:Show()
-        modal.editBox:SetText("")
-        modal:Show()
-        modal.editBox:SetFocus()
-    end
-end
-
 function ns.ApplyUILocale()
     if filterBtn then filterBtn.label:SetText(ns.L.BTN_FILTER) end
     if exportBtn then exportBtn.label:SetText(ns.L.BTN_EXPORT) end
@@ -702,8 +538,8 @@ function ns.InitUI()
     local settings = AITodoDB.settings
 
     mainFrame = CreateFrame("Frame", "AITodoFrame", UIParent, "BackdropTemplate")
-    mainFrame:SetSize(settings.width or 330, settings.height or 360)
-    mainFrame:SetBackdrop(BACKDROP_MAIN)
+    mainFrame:SetSize(settings.width or 365, settings.height or 380)
+    mainFrame:SetBackdrop(ns.BACKDROP_MAIN)
     mainFrame:SetBackdropColor(0.07, 0.08, 0.10, 0.90)
     mainFrame:SetBackdropBorderColor(0.22, 0.24, 0.28, 0.95)
     mainFrame:SetClampedToScreen(true)
@@ -716,7 +552,7 @@ function ns.InitUI()
     headerFrame:SetHeight(HEADER_HEIGHT)
     headerFrame:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", 0, 0)
     headerFrame:SetPoint("TOPRIGHT", mainFrame, "TOPRIGHT", 0, 0)
-    headerFrame:SetBackdrop(BACKDROP_MAIN)
+    headerFrame:SetBackdrop(ns.BACKDROP_MAIN)
     headerFrame:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
     headerFrame:SetBackdropBorderColor(0.22, 0.24, 0.28, 0.95)
     headerFrame:EnableMouse(true)
@@ -739,45 +575,45 @@ function ns.InitUI()
     progressText:SetPoint("LEFT", titleText, "RIGHT", 6, 0)
 
     -- Header Buttons (right to left)
-    closeBtn = CreateCleanButton(headerFrame, "×", 20, 18, function() return ns.L.BTN_HIDE_TIP end, function()
+    closeBtn = ns.CreateCleanButton(headerFrame, "×", 20, 18, function() return ns.L.BTN_HIDE_TIP end, function()
         ns.ToggleMainFrame()
     end)
     closeBtn:SetPoint("RIGHT", headerFrame, "RIGHT", -5, 0)
 
-    collapseBtn = CreateCleanButton(headerFrame, "-", 20, 18, function() return ns.L.BTN_COLLAPSE_TIP end, function()
+    collapseBtn = ns.CreateCleanButton(headerFrame, "-", 20, 18, function() return ns.L.BTN_COLLAPSE_TIP end, function()
         AITodoDB.settings.collapsed = not AITodoDB.settings.collapsed
         ns.RefreshUI()
     end)
     collapseBtn:SetPoint("RIGHT", closeBtn, "LEFT", -3, 0)
 
-    lockBtn = CreateCleanButton(headerFrame, "U", 20, 18, function() return ns.L.BTN_LOCK_TIP end, function()
+    lockBtn = ns.CreateCleanButton(headerFrame, "U", 20, 18, function() return ns.L.BTN_LOCK_TIP end, function()
         AITodoDB.settings.locked = not AITodoDB.settings.locked
         ns.RefreshUI()
     end)
     lockBtn:SetPoint("RIGHT", collapseBtn, "LEFT", -3, 0)
 
-    filterBtn = CreateCleanButton(headerFrame, ns.L.BTN_FILTER, 40, 18, function() return ns.L.BTN_FILTER_TIP end, function()
+    filterBtn = ns.CreateCleanButton(headerFrame, ns.L.BTN_FILTER, 40, 18, function() return ns.L.BTN_FILTER_TIP end, function()
         AITodoDB.settings.hideCompleted = not AITodoDB.settings.hideCompleted
         ns.RefreshUI()
     end)
     filterBtn:SetPoint("RIGHT", lockBtn, "LEFT", -3, 0)
 
-    exportBtn = CreateCleanButton(headerFrame, ns.L.BTN_EXPORT, 30, 18, function() return ns.L.BTN_EXPORT_TIP end, function()
+    exportBtn = ns.CreateCleanButton(headerFrame, ns.L.BTN_EXPORT, 30, 18, function() return ns.L.BTN_EXPORT_TIP end, function()
         ns.ShowModal("EXPORT")
     end)
     exportBtn:SetPoint("RIGHT", filterBtn, "LEFT", -3, 0)
 
-    importBtn = CreateCleanButton(headerFrame, "+", 20, 18, function() return ns.L.BTN_IMPORT_TIP end, function()
+    importBtn = ns.CreateCleanButton(headerFrame, "+", 20, 18, function() return ns.L.BTN_IMPORT_TIP end, function()
         ns.ShowModal("IMPORT")
     end)
     importBtn:SetPoint("RIGHT", exportBtn, "LEFT", -3, 0)
 
-    navBtn = CreateCleanButton(headerFrame, ns.L.BTN_NAV, 30, 18, function() return ns.L.BTN_NAV_TIP end, function()
+    navBtn = ns.CreateCleanButton(headerFrame, ns.L.BTN_NAV, 30, 18, function() return ns.L.BTN_NAV_TIP end, function()
         ns.SetNextWaypoint()
     end)
     navBtn:SetPoint("RIGHT", importBtn, "LEFT", -3, 0)
 
-    autoNavBtn = CreateCleanButton(headerFrame, ns.L.BTN_AUTONAV, 34, 18, function() return ns.L.BTN_AUTONAV_TIP end, function()
+    autoNavBtn = ns.CreateCleanButton(headerFrame, ns.L.BTN_AUTONAV, 34, 18, function() return ns.L.BTN_AUTONAV_TIP end, function()
         AITodoDB.settings.autoNav = not AITodoDB.settings.autoNav
         ns.RefreshUI()
     end)
@@ -788,7 +624,7 @@ function ns.InitUI()
     tabBarFrame:SetHeight(TAB_HEIGHT)
     tabBarFrame:SetPoint("TOPLEFT", headerFrame, "BOTTOMLEFT", 0, 1)
     tabBarFrame:SetPoint("TOPRIGHT", headerFrame, "BOTTOMRIGHT", 0, 1)
-    tabBarFrame:SetBackdrop(BACKDROP_MAIN)
+    tabBarFrame:SetBackdrop(ns.BACKDROP_MAIN)
     tabBarFrame:SetBackdropColor(0.06, 0.07, 0.09, 0.95)
     tabBarFrame:SetBackdropBorderColor(0.20, 0.22, 0.26, 0.95)
 
@@ -799,7 +635,7 @@ function ns.InitUI()
     }
     local tabWidth = math.floor(((settings.width or 365) - 16) / 3)
     for idx, td in ipairs(tabDefs) do
-        local tBtn = CreateCleanButton(tabBarFrame, td.label, tabWidth, 16, nil, function()
+        local tBtn = ns.CreateCleanButton(tabBarFrame, td.label, tabWidth, 16, nil, function()
             ns.SetActiveTab(td.key)
         end)
         if idx == 1 then

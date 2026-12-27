@@ -10,4 +10,8 @@
 
 Locales.lua
 Core.lua
+Tracking.lua
+Parser.lua
+ATT.lua
+Modal.lua
 UI.lua
