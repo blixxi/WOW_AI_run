@@ -621,17 +621,23 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
                         <Grid Margin="0,0,0,8">
                             <TextBlock Text="Anfrage an Gemini" FontSize="13.5" FontWeight="SemiBold" Foreground="#38BDF8" VerticalAlignment="Center"/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button x:Name="BtnPresetNext10" Content="N&#228;chste 10 Aufgaben" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnPresetZone" Content="N&#228;chste Zone / Level" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
+                                <Button x:Name="BtnPresetNext10" Content="N&#228;chste 10" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
+                                <Button x:Name="BtnPresetZone" Content="Zone" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnPresetDaily" Content="Daily / Weekly" Style="{StaticResource BtnChip}" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnPresetProf" Content="Berufe &amp; Erfolge" Style="{StaticResource BtnChip}"/>
+                                <Button x:Name="BtnPresetProf" Content="Berufe" Style="{StaticResource BtnChip}" Margin="0,0,10,0"/>
+                                <TextBlock Text="Tab:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,5,0"/>
+                                <ComboBox x:Name="CmbTargetTab" Width="76" Height="24">
+                                    <ComboBoxItem Content="RUN" IsSelected="True"/>
+                                    <ComboBoxItem Content="DAILY"/>
+                                    <ComboBoxItem Content="WEEKLY"/>
+                                </ComboBox>
                             </StackPanel>
                         </Grid>
 
-                        <Grid Margin="0,0,0,8">
+                        <Grid x:Name="PanelDailyOptions" Margin="0,0,0,8" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="85"/>
+                                <ColumnDefinition Width="105"/>
                                 <ColumnDefinition Width="10"/>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -639,47 +645,15 @@ function Build-FullPrompt($parsedData, $selectedChars, $userRequest, $targetTab 
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="118"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Ziel-Tab:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
-                            <ComboBox x:Name="CmbTargetTab" Grid.Column="1" Height="24">
-                                <ComboBoxItem Content="RUN" IsSelected="True"/>
-                                <ComboBoxItem Content="DAILY"/>
-                                <ComboBoxItem Content="WEEKLY"/>
+                            <TextBlock Grid.Column="0" Text="Erweiterung:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
+                            <ComboBox x:Name="CmbExpansion" Grid.Column="1" Height="24">
+                                <ComboBoxItem Content="Alle" IsSelected="True"/>
+                                <ComboBoxItem Content="Classic"/>
+                                <ComboBoxItem Content="TBC"/>
+                                <ComboBoxItem Content="WotLK"/>
                             </ComboBox>
                             <TextBlock Grid.Column="3" Text="Fraktion:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
-                            <ComboBox x:Name="CmbFactionFocus" Grid.Column="4" Height="24" IsEditable="True">
-                                <ComboBoxItem Content="Frei / Keine" IsSelected="True"/>
-                                <ComboBoxItem Content="[Classic] Argentumdaemmerung"/>
-                                <ComboBoxItem Content="[Classic] Zirkel des Cenarius"/>
-                                <ComboBoxItem Content="[Classic] Thoriumbruderschaft"/>
-                                <ComboBoxItem Content="[Classic] Holzschlundfeste"/>
-                                <ComboBoxItem Content="[Classic] Dampfdruckkartell (Beutebucht / Gadgetzan)"/>
-                                <ComboBoxItem Content="[Classic] Blutsegelbukaniere"/>
-                                <ComboBoxItem Content="[Classic] Wintersaeblerausbilder / Gifthautravasaurus"/>
-                                <ComboBoxItem Content="[TBC] Netherschwingen"/>
-                                <ComboBoxItem Content="[TBC] Himmelswache der Sha'tari"/>
-                                <ComboBoxItem Content="[TBC] Ogri'la"/>
-                                <ComboBoxItem Content="[TBC] Zerschmetterte Sonne"/>
-                                <ComboBoxItem Content="[TBC] Expedition des Cenarius"/>
-                                <ComboBoxItem Content="[TBC] Sporeggar"/>
-                                <ComboBoxItem Content="[TBC] Konsortium"/>
-                                <ComboBoxItem Content="[TBC] Kurenai / Mag'har"/>
-                                <ComboBoxItem Content="[TBC] Die Aldor / Die Seher"/>
-                                <ComboBoxItem Content="[TBC] Ehrenfeste / Thrallmar"/>
-                                <ComboBoxItem Content="[TBC] Unteres Viertel"/>
-                                <ComboBoxItem Content="[TBC] Die Sha'tar"/>
-                                <ComboBoxItem Content="[TBC] Hueter der Zeit"/>
-                                <ComboBoxItem Content="[TBC] Das Violette Auge"/>
-                                <ComboBoxItem Content="[WotLK] Argentumturnier (Silberbund / Sonnenhaescher)"/>
-                                <ComboBoxItem Content="[WotLK] Die Soehne Hodirs"/>
-                                <ComboBoxItem Content="[WotLK] Die Orakel"/>
-                                <ComboBoxItem Content="[WotLK] Stamm der Wildherzen"/>
-                                <ComboBoxItem Content="[WotLK] Die Kalu'ak"/>
-                                <ComboBoxItem Content="[WotLK] Kirin Tor"/>
-                                <ComboBoxItem Content="[WotLK] Wyrmruhpakt"/>
-                                <ComboBoxItem Content="[WotLK] Ritter der Schwarzen Klinge"/>
-                                <ComboBoxItem Content="[WotLK] Argentumkreuzzug"/>
-                                <ComboBoxItem Content="[WotLK] Vorhut der Allianz / Expedition der Horde"/>
-                            </ComboBox>
+                            <ComboBox x:Name="CmbFactionFocus" Grid.Column="4" Height="24" IsEditable="True"/>
                             <TextBlock Grid.Column="6" Text="Ruf:" VerticalAlignment="Center" Foreground="#94A3B8" Margin="0,0,6,0"/>
                             <ComboBox x:Name="CmbRepStanding" Grid.Column="7" Height="24">
                                 <ComboBoxItem Content="Auto (aus WoW)" IsSelected="True"/>
@@ -761,9 +735,84 @@ $BtnPresetNext10 = $window.FindName("BtnPresetNext10")
 $BtnPresetZone   = $window.FindName("BtnPresetZone")
 $BtnPresetDaily  = $window.FindName("BtnPresetDaily")
 $BtnPresetProf   = $window.FindName("BtnPresetProf")
+$PanelDailyOptions = $window.FindName("PanelDailyOptions")
 $CmbTargetTab    = $window.FindName("CmbTargetTab")
+$CmbExpansion    = $window.FindName("CmbExpansion")
 $CmbFactionFocus = $window.FindName("CmbFactionFocus")
 $CmbRepStanding  = $window.FindName("CmbRepStanding")
+
+$script:FactionsByExpansion = [ordered]@{
+    "Classic" = @(
+        "Argentumdaemmerung",
+        "Zirkel des Cenarius",
+        "Thoriumbruderschaft",
+        "Holzschlundfeste",
+        "Dampfdruckkartell (Beutebucht / Gadgetzan)",
+        "Blutsegelbukaniere",
+        "Wintersaeblerausbilder / Gifthautravasaurus"
+    )
+    "TBC" = @(
+        "Netherschwingen",
+        "Himmelswache der Sha'tari",
+        "Ogri'la",
+        "Zerschmetterte Sonne",
+        "Expedition des Cenarius",
+        "Sporeggar",
+        "Konsortium",
+        "Kurenai / Mag'har",
+        "Die Aldor / Die Seher",
+        "Ehrenfeste / Thrallmar",
+        "Unteres Viertel",
+        "Die Sha'tar",
+        "Hueter der Zeit",
+        "Das Violette Auge"
+    )
+    "WotLK" = @(
+        "Argentumturnier (Silberbund / Sonnenhaescher)",
+        "Die Soehne Hodirs",
+        "Die Orakel",
+        "Stamm der Wildherzen",
+        "Die Kalu'ak",
+        "Kirin Tor",
+        "Wyrmruhpakt",
+        "Ritter der Schwarzen Klinge",
+        "Argentumkreuzzug",
+        "Vorhut der Allianz / Expedition der Horde"
+    )
+}
+
+function Refresh-FactionList {
+    $exp = if ($CmbExpansion.SelectedItem) { [string]$CmbExpansion.SelectedItem.Content } else { "Alle" }
+    $CmbFactionFocus.Items.Clear()
+    $CmbFactionFocus.Items.Add("Frei / Keine") | Out-Null
+    if ($exp -eq "Alle") {
+        foreach ($k in $script:FactionsByExpansion.Keys) {
+            foreach ($f in $script:FactionsByExpansion[$k]) {
+                $CmbFactionFocus.Items.Add("[$k] $f") | Out-Null
+            }
+        }
+    } elseif ($script:FactionsByExpansion.Contains($exp)) {
+        foreach ($f in $script:FactionsByExpansion[$exp]) {
+            $CmbFactionFocus.Items.Add($f) | Out-Null
+        }
+    }
+    $CmbFactionFocus.SelectedIndex = 0
+}
+
+function Update-DailyOptionsVisibility {
+    $tTab = if ($CmbTargetTab.SelectedItem) { [string]$CmbTargetTab.SelectedItem.Content } else { "RUN" }
+    if ($tTab -eq "DAILY" -or $tTab -eq "WEEKLY") {
+        $PanelDailyOptions.Visibility = [System.Windows.Visibility]::Visible
+    } else {
+        $PanelDailyOptions.Visibility = [System.Windows.Visibility]::Collapsed
+    }
+}
+
+Refresh-FactionList
+Update-DailyOptionsVisibility
+
+$CmbExpansion.Add_SelectionChanged({ Refresh-FactionList })
+$CmbTargetTab.Add_SelectionChanged({ Update-DailyOptionsVisibility })
 $TxtPrompt       = $window.FindName("TxtPrompt")
 $BtnCopyPrompt   = $window.FindName("BtnCopyPrompt")
 $BtnAskGemini    = $window.FindName("BtnAskGemini")
