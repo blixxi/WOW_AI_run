@@ -54,7 +54,7 @@ Copy the `AITodo` folder into your WoW Retail AddOns directory:
 - `/todo reset` – Reset window position
 
 ## Desktop Companion (`AITodoCompanion.exe` / `py-client`)
-Download `AITodoCompanion.exe` from the [GitHub Releases](../../releases) page (or run `py-client\run.bat` from source) for a unified Windows WebView2 Companion:
+Download **[AITodoCompanion.exe](https://github.com/blixxi/WOW_AI_run/releases/latest/download/AITodoCompanion.exe)** from the [latest GitHub Release](https://github.com/blixxi/WOW_AI_run/releases/latest) (or run `py-client\run.bat` from source) for a unified Windows WebView2 Companion:
 - **Embedded AI Web Chat + Optional Gemini API:** Chat directly with **Gemini**, **ChatGPT**, or **Claude** side-by-side with your WoW data (1-click **Prompt -> WebView** and **<- Pull Response**), or optionally use your own Gemini API key (`%APPDATA%\AITodoCompanion\config.json`).
 - **Account, Region & Tab Support:** Pick your `_retail_` folder, `WTF\Account`, Region (`US` / `EU` / `All`), and target tab (`RUN` / `DAILY` / `WEEKLY`) with cascading Expansion/Faction focus and `DE` / `EN` WoW name language selection.
 - **Run Characters (`AITodoDB.chars`):** Check/uncheck which characters belong to your Run so AH alts stay excluded.
