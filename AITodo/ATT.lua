@@ -57,10 +57,11 @@ local function ScanATTHeaderCategory(mapGroups, mapID, zoneName, headerID)
         if isDone then
             collected = collected + 1
         else
-            local itemName = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(item.itemID))
-                or item.name
-                or item.text
-                or ("Item #" .. tostring(item.itemID))
+            local itemName = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(item.itemID)
+            if not itemName and item.itemID and C_Item and C_Item.RequestLoadItemDataByID then
+                C_Item.RequestLoadItemDataByID(item.itemID)
+            end
+            itemName = itemName or item.name or item.text or ("Item #" .. tostring(item.itemID))
             table.insert(missing, {
                 itemID = item.itemID,
                 name = tostring(itemName),

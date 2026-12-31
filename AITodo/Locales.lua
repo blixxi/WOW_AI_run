@@ -36,8 +36,8 @@ local LOCALES = {
         STATUS_OPEN = "|cfff87171Open|r",
         STATUS_DONE_AUTO = "|cff4ade80Completed (Auto)|r",
         STATUS_DONE_MANUAL = "|cff4ade80Completed (Manual)|r",
-        TOOLTIP_CONTROLS = "Left-click: Toggle  |  Right-click: Remove",
-        TOOLTIP_CONTROLS_WP = "Left-click: Toggle  |  Shift-click: Waypoint  |  Right-click: Remove",
+        TOOLTIP_CONTROLS = "Left-click: Toggle  |  Shift+Right-click: Remove",
+        TOOLTIP_CONTROLS_WP = "Left-click: Waypoint  |  Shift-click: Toggle  |  Shift+Right-click: Remove",
         TOOLTIP_WP_LABEL = "Waypoint:",
         TOOLTIP_WP_VALUE = "Map %d (%.1f, %.1f)",
 
@@ -106,7 +106,7 @@ local LOCALES = {
             "  |cff38bdf8/todo lang auto|de|en|r - Switch addon language",
             "  |cff38bdf8/todo clear|r - Clear current task list",
             "  |cff38bdf8/todo reset|r - Reset window position",
-            "  |cff9ca3afMouse:|r Left-click: Toggle | Shift-click: Waypoint | Right-click: Remove",
+            "  |cff9ca3afMouse:|r Left-click: Waypoint | Shift-click: Toggle | Shift+Right-click: Remove",
         },
     },
 
@@ -145,8 +145,8 @@ local LOCALES = {
         STATUS_OPEN = "|cfff87171Offen|r",
         STATUS_DONE_AUTO = "|cff4ade80Erledigt (Auto)|r",
         STATUS_DONE_MANUAL = "|cff4ade80Erledigt (Manuell)|r",
-        TOOLTIP_CONTROLS = "Linksklick: Abhaken  |  Rechtsklick: Entfernen",
-        TOOLTIP_CONTROLS_WP = "Linksklick: Abhaken  |  Shift-Klick: Wegpunkt  |  Rechtsklick: Entfernen",
+        TOOLTIP_CONTROLS = "Linksklick: Abhaken  |  Shift+Rechtsklick: Entfernen",
+        TOOLTIP_CONTROLS_WP = "Linksklick: Wegpunkt  |  Shift-Klick: Abhaken  |  Shift+Rechtsklick: Entfernen",
         TOOLTIP_WP_LABEL = "Wegpunkt:",
         TOOLTIP_WP_VALUE = "Karte %d (%.1f, %.1f)",
 
@@ -215,7 +215,7 @@ local LOCALES = {
             "  |cff38bdf8/todo lang auto|de|en|r - Sprache umschalten",
             "  |cff38bdf8/todo clear|r - Aktuelle Aufgabenliste leeren",
             "  |cff38bdf8/todo reset|r - Fensterposition zurücksetzen",
-            "  |cff9ca3afMaus:|r Linksklick: Abhaken | Shift-Klick: Wegpunkt | Rechtsklick: Entfernen",
+            "  |cff9ca3afMaus:|r Linksklick: Wegpunkt | Shift-Klick: Abhaken | Shift+Rechtsklick: Entfernen",
         },
     },
 }

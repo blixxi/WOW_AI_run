@@ -32,18 +32,29 @@ def get_lua_braced_block(text: str, open_brace_idx: int) -> tuple[str, int]:
     return "", open_brace_idx
 
 
-def get_lua_key_table_body(text: str, key_name: str) -> str:
+def _find_key_table_span(text: str, key_name: str) -> tuple[int, int, str] | None:
+    """Return (open_brace_idx, close_brace_idx, inner_body) for `["key_name"] = { ... }`."""
     pattern = r'\["' + re.escape(key_name) + r'"\]\s*=\s*\{'
     m = re.search(pattern, text)
     if not m:
-        return ""
-    body, _ = get_lua_braced_block(text, m.end() - 1)
-    return body
+        return None
+    open_idx = m.end() - 1
+    body, close_idx = get_lua_braced_block(text, open_idx)
+    return open_idx, close_idx, body
+
+
+def get_lua_key_table_body(text: str, key_name: str) -> str:
+    span = _find_key_table_span(text, key_name)
+    return span[2] if span else ""
+
+
+def _unescape_lua_str(val: str) -> str:
+    return val.replace('\\"', '"').replace("\\n", "\n").replace("\\\\", "\\")
 
 
 def _match_str(body: str, key: str, default: str = "") -> str:
-    m = re.search(r'\["' + re.escape(key) + r'"\]\s*=\s*"([^"]*)"', body)
-    return m.group(1) if m else default
+    m = re.search(r'\["' + re.escape(key) + r'"\]\s*=\s*"((?:[^"\\]|\\.)*)"', body)
+    return _unescape_lua_str(m.group(1)) if m else default
 
 
 def _match_int(body: str, key: str, default: int = 0) -> int:
@@ -53,6 +64,33 @@ def _match_int(body: str, key: str, default: int = 0) -> int:
 
 def _match_bool(body: str, key: str) -> bool:
     return bool(re.search(r'\["' + re.escape(key) + r'"\]\s*=\s*true', body))
+
+
+def _parse_task_list(tasks_block: str) -> list[dict[str, Any]]:
+    tasks: list[dict[str, Any]] = []
+    if not tasks_block:
+        return tasks
+    pos = 0
+    while pos < len(tasks_block):
+        m = re.search(r"\{", tasks_block[pos:])
+        if not m:
+            break
+        open_idx = pos + m.start()
+        body, end_idx = get_lua_braced_block(tasks_block, open_idx)
+        pos = end_idx + 1
+        title = _match_str(body, "title")
+        if title:
+            ref_id = _match_int(body, "refId")
+            tasks.append(
+                {
+                    "type": _match_str(body, "type", "MANUAL"),
+                    "refId": str(ref_id) if ref_id else "",
+                    "title": title,
+                    "note": _match_str(body, "note"),
+                    "done": _match_bool(body, "autoDone") or _match_bool(body, "manualDone"),
+                }
+            )
+    return tasks
 
 
 def parse_att_zone_category(raw: str, key_name: str) -> dict[str, Any] | None:
@@ -89,11 +127,32 @@ def parse_att_zone_category(raw: str, key_name: str) -> dict[str, Any] | None:
     return None
 
 
+def _parse_char_buckets(raw: str, bucket_key: str) -> dict[str, list[dict[str, Any]]]:
+    buckets: dict[str, list[dict[str, Any]]] = {}
+    block = get_lua_key_table_body(raw, bucket_key)
+    if not block:
+        return buckets
+    pos = 0
+    while pos < len(block):
+        m = re.search(r'\["((?:[^"\\]|\\.)+)"\]\s*=\s*\{', block[pos:])
+        if not m:
+            break
+        ckey = _unescape_lua_str(m.group(1))
+        open_idx = pos + m.end() - 1
+        cbody, end_idx = get_lua_braced_block(block, open_idx)
+        pos = end_idx + 1
+        t_body = get_lua_key_table_body(cbody, "tasks")
+        buckets[ckey] = _parse_task_list(t_body)
+    return buckets
+
+
 def parse_aitodo_lua(file_path: str | Path, region_filter: str = "Alle") -> dict[str, Any]:
     path = Path(file_path)
     result: dict[str, Any] = {
         "chars": [],
         "tasks": [],
+        "dailyByChar": {},
+        "weeklyByChar": {},
         "zoneDrops": None,
         "zoneVendors": None,
     }
@@ -106,10 +165,10 @@ def parse_aitodo_lua(file_path: str | Path, region_filter: str = "Alle") -> dict
     if chars_block:
         pos = 0
         while pos < len(chars_block):
-            m = re.search(r'\["([^"]+)"\]\s*=\s*\{', chars_block[pos:])
+            m = re.search(r'\["((?:[^"\\]|\\.)+)"\]\s*=\s*\{', chars_block[pos:])
             if not m:
                 break
-            key = m.group(1)
+            key = _unescape_lua_str(m.group(1))
             open_idx = pos + m.end() - 1
             body, end_idx = get_lua_braced_block(chars_block, open_idx)
             pos = end_idx + 1
@@ -120,9 +179,9 @@ def parse_aitodo_lua(file_path: str | Path, region_filter: str = "Alle") -> dict
                 region = rm.group(1) if rm else ""
 
             profs_body = get_lua_key_table_body(body, "professions")
-            profs = re.findall(r'"([^"]+)"', profs_body) if profs_body else []
+            profs = [_unescape_lua_str(x) for x in re.findall(r'"((?:[^"\\]|\\.)*)"', profs_body)] if profs_body else []
             reps_body = get_lua_key_table_body(body, "reps")
-            reps = re.findall(r'"([^"]+)"', reps_body) if reps_body else []
+            reps = [_unescape_lua_str(x) for x in re.findall(r'"((?:[^"\\]|\\.)*)"', reps_body)] if reps_body else []
 
             result["chars"].append(
                 {
@@ -149,27 +208,9 @@ def parse_aitodo_lua(file_path: str | Path, region_filter: str = "Alle") -> dict
     if not tasks_block:
         tasks_block = get_lua_key_table_body(raw, "tasks")
 
-    if tasks_block:
-        pos = 0
-        while pos < len(tasks_block):
-            m = re.search(r"\{", tasks_block[pos:])
-            if not m:
-                break
-            open_idx = pos + m.start()
-            body, end_idx = get_lua_braced_block(tasks_block, open_idx)
-            pos = end_idx + 1
-            title = _match_str(body, "title")
-            if title:
-                ref_id = _match_int(body, "refId")
-                result["tasks"].append(
-                    {
-                        "type": _match_str(body, "type", "MANUAL"),
-                        "refId": str(ref_id) if ref_id else "",
-                        "title": title,
-                        "note": _match_str(body, "note"),
-                        "done": _match_bool(body, "autoDone") or _match_bool(body, "manualDone"),
-                    }
-                )
+    result["tasks"] = _parse_task_list(tasks_block)
+    result["dailyByChar"] = _parse_char_buckets(raw, "dailyByChar")
+    result["weeklyByChar"] = _parse_char_buckets(raw, "weeklyByChar")
 
     if region_filter and region_filter != "Alle":
         zd_reg = get_lua_key_table_body(raw, "zoneDropsByRegion")
@@ -187,6 +228,29 @@ def parse_aitodo_lua(file_path: str | Path, region_filter: str = "Alle") -> dict
     return result
 
 
+def _upsert_string_value_in_table(table_text: str, key: str, value_expr: str, indent: str) -> str:
+    """Insert or replace `["key"] = value_expr,` strictly inside `table_text` (inside `{...}`)."""
+    pat = re.compile(
+        r'(\["' + re.escape(key) + r'"\]\s*=\s*)(?:\[=\[(?s:.*?)\]=\]|"(?:[^"\\]|\\.)*"|true|false|\d+)(,?)'
+    )
+    if pat.search(table_text):
+        return pat.sub(lambda m: f"{m.group(1)}{value_expr}{m.group(2) or ','}", table_text, count=1)
+    entry = f'\n{indent}["{key}"] = {value_expr},'
+    return entry + table_text
+
+
+def _update_subtable_in_raw(raw: str, parent_key: str, updater) -> str:
+    """Locate `["parent_key"] = { ... }` safely via brace counting and transform its body."""
+    span = _find_key_table_span(raw, parent_key)
+    if span:
+        open_idx, close_idx, body = span
+        new_body = updater(body)
+        return raw[: open_idx + 1] + new_body + raw[close_idx:]
+    new_body = updater("\n\t")
+    block = f'\n\t["{parent_key}"] = {{{new_body}}},'
+    return re.sub(r"(AITodoDB\s*=\s*\{)", lambda m: m.group(1) + block, raw, count=1)
+
+
 def write_pending_import_to_lua(
     file_path: str | Path,
     todo_text: str,
@@ -200,78 +264,76 @@ def write_pending_import_to_lua(
 
     raw = path.read_text(encoding="utf-8", errors="replace")
 
-    for c in chars_state:
-        esc_key = re.escape(c["key"])
-        val = "true" if c.get("inRun") else "false"
-        pat = r'(\["' + esc_key + r'"\]\s*=\s*\{(?s:.*?)\["inRun"\]\s*=\s*)(true|false)'
-        if re.search(pat, raw):
-            raw = re.sub(pat, r"\g<1>" + val, raw, count=1)
+    # 1. Update inRun flags strictly inside each character's own subtable
+    chars_span = _find_key_table_span(raw, "chars")
+    if chars_span and chars_state:
+        c_open, c_close, c_body = chars_span
+        for c in chars_state:
+            c_span = _find_key_table_span(c_body, c["key"])
+            if c_span:
+                sub_o, sub_c, sub_b = c_span
+                val = "true" if c.get("inRun") else "false"
+                new_sub = _upsert_string_value_in_table(sub_b, "inRun", val, "\t\t\t")
+                c_body = c_body[: sub_o + 1] + new_sub + c_body[sub_c:]
+        raw = raw[: c_open + 1] + c_body + raw[c_close:]
 
+    # 2. Write pending import cleanly scoped by target_tab / region
     if todo_text and todo_text.strip():
         safe_text = todo_text.replace("]=]", "] =]")
+        lua_multiline = f"[=[\n{safe_text}\n]=]"
+
         if target_tab in ("DAILY", "WEEKLY"):
             selected = [c for c in chars_state if c.get("inRun")]
             if not selected:
                 raise ValueError(f"Bitte mindestens einen Run-Charakter für {target_tab} anhaken.")
-            for sc in selected:
-                ck = sc["key"]
-                esc_ck = re.escape(ck)
-                tab_entry = f'\t\t\t["{target_tab}"] = [=[\n{safe_text}\n]=],'
-                if re.search(r'\["pendingImportByChar"\]\s*=\s*\{', raw):
-                    if re.search(r'\["pendingImportByChar"\]\s*=\s*\{(?s:.*?)\["' + esc_ck + r'"\]\s*=\s*\{', raw):
-                        pat_tab = (
-                            r'(\["pendingImportByChar"\]\s*=\s*\{(?s:.*?)\["'
-                            + esc_ck
-                            + r'"\]\s*=\s*\{(?s:.*?))\["'
-                            + target_tab
-                            + r'"\]\s*=\s*(\[=\[(?s:.*?)\]=\]|"[^"]*"),?'
-                        )
-                        if re.search(pat_tab, raw):
-                            raw = re.sub(pat_tab, lambda m: m.group(1) + tab_entry.lstrip("\t"), raw, count=1)
-                        else:
-                            raw = re.sub(
-                                r'(\["pendingImportByChar"\]\s*=\s*\{(?s:.*?)\["' + esc_ck + r'"\]\s*=\s*\{)',
-                                lambda m: m.group(1) + "\n" + tab_entry,
-                                raw,
-                                count=1,
-                            )
+
+            def _update_pending_by_char(body: str) -> str:
+                for sc in selected:
+                    ck = sc["key"]
+                    c_span = _find_key_table_span(body, ck)
+                    if c_span:
+                        so, sc_idx, sb = c_span
+                        new_sb = _upsert_string_value_in_table(sb, target_tab, lua_multiline, "\t\t\t")
+                        body = body[: so + 1] + new_sb + body[sc_idx:]
                     else:
-                        char_block = f'\t\t["{ck}"] = {{\n{tab_entry}\n\t\t}},'
-                        raw = re.sub(r'(\["pendingImportByChar"\]\s*=\s*\{)', lambda m: m.group(1) + "\n" + char_block, raw, count=1)
-                else:
-                    full_block = f'\t["pendingImportByChar"] = {{\n\t\t["{ck}"] = {{\n{tab_entry}\n\t\t}},\n\t}},'
-                    raw = re.sub(r"(AITodoDB\s*=\s*\{)", lambda m: m.group(1) + "\n" + full_block, raw, count=1)
+                        char_block = f'\n\t\t["{ck}"] = {{\n\t\t\t["{target_tab}"] = {lua_multiline},\n\t\t}},'
+                        body = char_block + body
+                return body
+
+            raw = _update_subtable_in_raw(raw, "pendingImportByChar", _update_pending_by_char)
+
         elif region_filter and region_filter != "Alle":
-            pending_entry = f'\t\t["{region_filter}"] = [=[\n{safe_text}\n]=],'
-            if re.search(r'\["pendingImportByRegion"\]\s*=\s*\{', raw):
-                pat_reg = (
-                    r'(\["pendingImportByRegion"\]\s*=\s*\{(?s:.*?))\["'
-                    + re.escape(region_filter)
-                    + r'"\]\s*=\s*(\[=\[(?s:.*?)\]=\]|"[^"]*"),?'
-                )
-                if re.search(pat_reg, raw):
-                    raw = re.sub(pat_reg, lambda m: m.group(1) + pending_entry.lstrip("\t"), raw, count=1)
-                else:
-                    raw = re.sub(r'(\["pendingImportByRegion"\]\s*=\s*\{)', lambda m: m.group(1) + "\n" + pending_entry, raw, count=1)
-            else:
-                block = f'\t["pendingImportByRegion"] = {{\n{pending_entry}\n\t}},'
-                raw = re.sub(r"(AITodoDB\s*=\s*\{)", lambda m: m.group(1) + "\n" + block, raw, count=1)
+            def _update_pending_by_region(body: str) -> str:
+                return _upsert_string_value_in_table(body, region_filter, lua_multiline, "\t\t")
+
+            raw = _update_subtable_in_raw(raw, "pendingImportByRegion", _update_pending_by_region)
+
         else:
-            pending_entry = f'\t["pendingImport"] = [=[\n{safe_text}\n]=],'
-            pat_legacy = r'\t?\["pendingImport"\]\s*=\s*(\[=\[(?s:.*?)\]=\]|"[^"]*"),?'
-            if re.search(pat_legacy, raw):
-                raw = re.sub(pat_legacy, lambda _: pending_entry, raw, count=1)
-            else:
-                raw = re.sub(r"(AITodoDB\s*=\s*\{)", lambda m: m.group(1) + "\n" + pending_entry, raw, count=1)
+            db_span = re.search(r"AITodoDB\s*=\s*\{", raw)
+            if db_span:
+                open_idx = db_span.end() - 1
+                db_body, close_idx = get_lua_braced_block(raw, open_idx)
+                new_db_body = _upsert_string_value_in_table(db_body, "pendingImport", lua_multiline, "\t")
+                raw = raw[: open_idx + 1] + new_db_body + raw[close_idx:]
 
     path.write_text(raw, encoding="utf-8")
 
 
+def has_local_addon_source(repo_root: Path) -> bool:
+    return (repo_root / "AITodo" / "AITodo.toc").exists()
+
+
 def check_att_version(repo_root: Path, wow_retail_path: str) -> dict[str, str]:
     tested_toc = repo_root / "AITodo" / "AITodo.toc"
+    if not tested_toc.exists() and wow_retail_path.strip():
+        tested_toc = Path(wow_retail_path) / "Interface" / "AddOns" / "AITodo" / "AITodo.toc"
+
     tested_ver = ""
     if tested_toc.exists():
-        m = re.search(r"##\s*X-Tested-ATT-Version:\s*([^\r\n]+)", tested_toc.read_text(encoding="utf-8", errors="replace"))
+        m = re.search(
+            r"##\s*X-Tested-ATT-Version:\s*([^\r\n]+)",
+            tested_toc.read_text(encoding="utf-8", errors="replace"),
+        )
         if m:
             tested_ver = m.group(1).strip()
 
@@ -288,7 +350,12 @@ def check_att_version(repo_root: Path, wow_retail_path: str) -> dict[str, str]:
     if tested_ver and att_ver:
         if att_ver == tested_ver:
             return {"text": f"ATT v{att_ver} (kompatibel)", "status": "ok"}
-        return {"text": f"ATT v{att_ver} (getestet: v{tested_ver}!)", "status": "warn", "attVer": att_ver, "testedVer": tested_ver}
+        return {
+            "text": f"ATT v{att_ver} (getestet: v{tested_ver}!)",
+            "status": "warn",
+            "attVer": att_ver,
+            "testedVer": tested_ver,
+        }
     return {"text": "", "status": "muted"}
 
 

@@ -6,6 +6,7 @@ import json
 import re
 import sys
 import threading
+import traceback
 import webbrowser
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,9 @@ from System.Windows.Forms import (  # noqa: E402
     FolderBrowserDialog,
     Form,
     FormStartPosition,
+    MessageBox,
+    MessageBoxButtons,
+    MessageBoxIcon,
     Orientation,
     Screen,
     SplitContainer,
@@ -40,6 +44,7 @@ from System.Windows.Forms import (  # noqa: E402
 from factions import CONFIG_DIR, FACTIONS_BY_EXPANSION, load_config, save_config  # noqa: E402
 from lua_io import (  # noqa: E402
     check_att_version,
+    has_local_addon_source,
     parse_aitodo_lua,
     sync_addon,
     write_pending_import_to_lua,
@@ -79,6 +84,8 @@ class CompanionBackend:
         self.parsed_data: dict[str, Any] = {
             "chars": [],
             "tasks": [],
+            "dailyByChar": {},
+            "weeklyByChar": {},
             "zoneDrops": None,
             "zoneVendors": None,
         }
@@ -121,8 +128,20 @@ class CompanionBackend:
             "accounts": accounts,
             "factionsByExpansion": FACTIONS_BY_EXPANSION,
             "attStatus": att_status,
+            "hasLocalAddon": has_local_addon_source(REPO_ROOT),
             "data": data,
         }
+
+    def save_api_settings(self, api_key: str, model: str) -> bool:
+        self.config["ApiKey"] = api_key.strip()
+        self.config["Model"] = model
+        save_config(self.config)
+        return True
+
+    def save_prompt_language(self, prompt_lang: str) -> bool:
+        self.config["PromptLanguage"] = prompt_lang if prompt_lang in ("deDE", "enUS") else "deDE"
+        save_config(self.config)
+        return True
 
     def switch_agent_url(self, url: str) -> bool:
         self.config["AgentProvider"] = url
@@ -220,6 +239,7 @@ class CompanionBackend:
         target_tab: str,
         faction_focus: str,
         rep_standing: str,
+        prompt_lang: str = "deDE",
     ) -> str:
         selected = [c for c in self.parsed_data.get("chars", []) if c["key"] in selected_char_keys]
         return build_full_prompt(
@@ -229,6 +249,7 @@ class CompanionBackend:
             target_tab,
             faction_focus,
             rep_standing,
+            prompt_lang,
         )
 
     def send_prompt_to_webview(
@@ -238,8 +259,9 @@ class CompanionBackend:
         target_tab: str,
         faction_focus: str,
         rep_standing: str,
+        prompt_lang: str = "deDE",
     ) -> dict[str, Any]:
-        prompt = self.build_prompt(selected_char_keys, user_request, target_tab, faction_focus, rep_standing)
+        prompt = self.build_prompt(selected_char_keys, user_request, target_tab, faction_focus, rep_standing, prompt_lang)
         js_prompt = json.dumps(prompt)
         js = f"""
         (function() {{
@@ -305,6 +327,7 @@ class CompanionBackend:
         target_tab: str,
         faction_focus: str,
         rep_standing: str,
+        prompt_lang: str = "deDE",
     ) -> dict[str, Any]:
         key = api_key.strip()
         if not key:
@@ -314,7 +337,7 @@ class CompanionBackend:
         self.config["Model"] = model
         save_config(self.config)
 
-        prompt = self.build_prompt(selected_char_keys, user_request, target_tab, faction_focus, rep_standing)
+        prompt = self.build_prompt(selected_char_keys, user_request, target_tab, faction_focus, rep_standing, prompt_lang)
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         try:
             resp = requests.post(
@@ -366,13 +389,21 @@ class CompanionBackend:
         return sorted(d.name for d in wtf_acc.iterdir() if d.is_dir() and d.name != "SavedVariables")
 
     def _load_account_data(self, wow_path: str, account: str, region: str) -> dict[str, Any]:
+        empty_data = {
+            "chars": [],
+            "tasks": [],
+            "dailyByChar": {},
+            "weeklyByChar": {},
+            "zoneDrops": None,
+            "zoneVendors": None,
+        }
         if not wow_path.strip() or not account:
-            self.parsed_data = {"chars": [], "tasks": [], "zoneDrops": None, "zoneVendors": None}
-            return {**self.parsed_data, "luaExists": False, "luaPath": ""}
+            self.parsed_data = dict(empty_data)
+            return {**empty_data, "luaExists": False, "luaPath": ""}
         lua_path = Path(wow_path) / "WTF" / "Account" / account / "SavedVariables" / "AITodo.lua"
         if not lua_path.exists():
-            self.parsed_data = {"chars": [], "tasks": [], "zoneDrops": None, "zoneVendors": None}
-            return {**self.parsed_data, "luaExists": False, "luaPath": str(lua_path)}
+            self.parsed_data = dict(empty_data)
+            return {**empty_data, "luaExists": False, "luaPath": str(lua_path)}
         self.parsed_data = parse_aitodo_lua(lua_path, region)
         filtered_chars = [
             c for c in self.parsed_data["chars"]
@@ -399,10 +430,13 @@ def run_app() -> None:
     WEBVIEW_PROFILE.mkdir(parents=True, exist_ok=True)
     cfg = load_config()
     agent_url = cfg.get("AgentProvider", "https://gemini.google.com/app")
+    init_w = max(940, int(cfg.get("WindowWidth", 1380) or 1380))
+    init_h = max(620, int(cfg.get("WindowHeight", 820) or 820))
+    init_split = max(440, min(init_w - 440, int(cfg.get("SplitterDistance", 530) or 530)))
 
     form = Form()
     form.Text = "AITodo Companion (Alpha)"
-    form.Size = Size(1380, 820)
+    form.Size = Size(init_w, init_h)
     form.MinimumSize = Size(940, 620)
     form.StartPosition = FormStartPosition.CenterScreen
     form.BackColor = Color.FromArgb(15, 18, 24)
@@ -416,10 +450,10 @@ def run_app() -> None:
     split.Orientation = Orientation.Vertical
     split.SplitterWidth = 4
     split.BackColor = Color.FromArgb(38, 46, 61)
-    split.Size = Size(1380, 820)
+    split.Size = Size(init_w, init_h)
     split.Panel1MinSize = 440
     split.Panel2MinSize = 440
-    split.SplitterDistance = 530
+    split.SplitterDistance = init_split
 
     left_wv = WebView2()
     left_wv.Dock = DockStyle.Fill
@@ -475,9 +509,7 @@ def run_app() -> None:
 
                 def _on_right(_) -> None:
                     right_task.GetAwaiter().GetResult()
-                    right_wv.CoreWebView2.NavigationCompleted += (
-                        lambda s, e: right_wv.ExecuteScriptAsync("document.documentElement.style.zoom = '0.82';")
-                    )
+                    right_wv.ZoomFactor = 0.82
                     right_wv.CoreWebView2.Navigate(agent_url)
 
                 left_task.ContinueWith(System.Action[System.Threading.Tasks.Task](lambda _: backend.run_on_ui(lambda: _on_left(None))))
@@ -487,12 +519,42 @@ def run_app() -> None:
 
         env_task.ContinueWith(System.Action[System.Threading.Tasks.Task](lambda _: backend.run_on_ui(lambda: _on_env(None))))
 
+    def on_closing(sender, args) -> None:
+        try:
+            backend.config["WindowWidth"] = int(form.Width)
+            backend.config["WindowHeight"] = int(form.Height)
+            backend.config["SplitterDistance"] = int(split.SplitterDistance)
+            save_config(backend.config)
+        except Exception:
+            pass
+
+    form.FormClosing += on_closing
     form.Shown += lambda s, e: init_webviews()
     Application.Run(form)
 
 
 def main() -> None:
-    t = NetThread(ThreadStart(run_app))
+    def _entry() -> None:
+        try:
+            run_app()
+        except Exception:
+            err_text = traceback.format_exc()
+            try:
+                CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+                (CONFIG_DIR / "error.log").write_text(err_text, encoding="utf-8")
+            except Exception:
+                pass
+            try:
+                MessageBox.Show(
+                    f"AITodo Companion konnte nicht gestartet werden.\n\nDetails in:\n{CONFIG_DIR / 'error.log'}\n\n{err_text[:600]}",
+                    "AITodo Companion — Fehler",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error,
+                )
+            except Exception:
+                print(err_text, file=sys.stderr)
+
+    t = NetThread(ThreadStart(_entry))
     t.SetApartmentState(ApartmentState.STA)
     t.Start()
     t.Join()

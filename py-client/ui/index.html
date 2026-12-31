@@ -227,6 +227,10 @@
         <button id="btnPresetProf" class="btn btn-chip">Berufe</button>
       </div>
       <div class="row">
+        <select id="cmbPromptLang" style="width:54px;padding:3px 6px;" title="Sprache der WoW-Namen & KI-Antwort">
+          <option value="deDE">DE</option>
+          <option value="enUS">EN</option>
+        </select>
         <span class="label-muted">Tab:</span>
         <select id="cmbTargetTab" style="width:78px;padding:3px 6px;">
           <option value="RUN">RUN</option>
@@ -243,7 +247,8 @@
         <option value="TBC">TBC</option>
         <option value="WotLK">WotLK</option>
       </select>
-      <select id="cmbFaction" class="grow"></select>
+      <input id="cmbFaction" list="factionDatalist" class="grow" placeholder="Fraktion wählen oder eingeben..." />
+      <datalist id="factionDatalist"></datalist>
       <select id="cmbStanding" style="width:110px;">
         <option value="Auto (aus WoW)">Auto (WoW)</option>
         <option value="Hasserfuellt">Hasserfüllt</option>
@@ -346,7 +351,11 @@
       }
 
       if (!data.chars || data.chars.length === 0) {
-        list.innerHTML = `<div class="label-muted" style="white-space:normal;">Keine Charaktere für Region '${region}' erfasst.</div>`;
+        const emptyDiv = document.createElement("div");
+        emptyDiv.className = "label-muted";
+        emptyDiv.style.whiteSpace = "normal";
+        emptyDiv.textContent = `Keine Charaktere für Region '${region}' erfasst.`;
+        list.appendChild(emptyDiv);
       } else {
         data.chars.forEach((c) => {
           const label = document.createElement("label");
@@ -359,8 +368,16 @@
           const info = document.createElement("div");
           const reg = c.region ? `[${c.region}] ` : "";
           const metaParts = [c.zone, c.professions, c.reps].filter(Boolean).join(" • ");
-          info.innerHTML = `<div class="char-name">${reg}${c.name}-${c.realm} (Lvl ${c.level} ${c.class})</div>` +
-                           (metaParts ? `<div class="char-meta">${metaParts}</div>` : "");
+          const nameDiv = document.createElement("div");
+          nameDiv.className = "char-name";
+          nameDiv.textContent = `${reg}${c.name}-${c.realm} (Lvl ${c.level} ${c.class})`;
+          info.appendChild(nameDiv);
+          if (metaParts) {
+            const metaDiv = document.createElement("div");
+            metaDiv.className = "char-meta";
+            metaDiv.textContent = metaParts;
+            info.appendChild(metaDiv);
+          }
           label.appendChild(cb);
           label.appendChild(info);
           list.appendChild(label);
@@ -380,13 +397,12 @@
 
     function refreshFactions() {
       const exp = el("cmbExpansion").value;
-      const cmb = el("cmbFaction");
-      cmb.innerHTML = "";
+      const dl = el("factionDatalist");
+      dl.innerHTML = "";
       const addOpt = (val) => {
         const o = document.createElement("option");
         o.value = val;
-        o.textContent = val;
-        cmb.appendChild(o);
+        dl.appendChild(o);
       };
       addOpt("Frei / Keine");
       if (exp === "Alle") {
@@ -395,6 +411,9 @@
         });
       } else if (factionsByExpansion[exp]) {
         factionsByExpansion[exp].forEach((f) => addOpt(f));
+      }
+      if (!el("cmbFaction").value) {
+        el("cmbFaction").value = "Frei / Keine";
       }
     }
 
@@ -436,11 +455,25 @@
       el("cmbModel").value = init.config.Model || "gemini-flash-latest";
       el("cmbRegion").value = init.config.SelectedRegion || "US";
       el("cmbAgent").value = init.config.AgentProvider || "https://gemini.google.com/app";
+      el("cmbPromptLang").value = init.config.PromptLanguage || "deDE";
+      if (init.hasLocalAddon === false) {
+        el("btnSync").classList.add("hidden");
+      }
       renderAccounts(init.accounts || [], init.config.SelectedAccount || "");
       renderAttStatus(init.attStatus);
       refreshFactions();
       updateDailyBar();
       renderData(init.data);
+    });
+
+    el("pwdApiKey").addEventListener("change", () => {
+      api.save_api_settings(el("pwdApiKey").value, el("cmbModel").value);
+    });
+    el("cmbModel").addEventListener("change", () => {
+      api.save_api_settings(el("pwdApiKey").value, el("cmbModel").value);
+    });
+    el("cmbPromptLang").addEventListener("change", () => {
+      api.save_prompt_language(el("cmbPromptLang").value);
     });
 
     el("cmbAgent").addEventListener("change", () => {
@@ -504,7 +537,8 @@
         el("txtPrompt").value,
         el("cmbTargetTab").value,
         el("cmbFaction").value,
-        el("cmbStanding").value
+        el("cmbStanding").value,
+        el("cmbPromptLang").value
       );
       await navigator.clipboard.writeText(prompt);
       setStatus("Prompt in Zwischenablage kopiert!");
@@ -516,7 +550,8 @@
         el("txtPrompt").value,
         el("cmbTargetTab").value,
         el("cmbFaction").value,
-        el("cmbStanding").value
+        el("cmbStanding").value,
+        el("cmbPromptLang").value
       );
       if (res.prompt) {
         try { await navigator.clipboard.writeText(res.prompt); } catch {}
@@ -544,7 +579,8 @@
         el("txtPrompt").value,
         el("cmbTargetTab").value,
         el("cmbFaction").value,
-        el("cmbStanding").value
+        el("cmbStanding").value,
+        el("cmbPromptLang").value
       );
       btn.disabled = false;
       btn.textContent = "* Über API generieren";

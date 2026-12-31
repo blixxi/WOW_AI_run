@@ -208,42 +208,65 @@ local function SetTomTomOrPin(mapID, normX, normY, title)
     return false
 end
 
+local function FindQuestPOIOnMap(questID, mapID)
+    if not mapID or mapID == 0 or not C_QuestLog or not C_QuestLog.GetQuestsOnMap then
+        return nil, nil, nil
+    end
+    local quests = C_QuestLog.GetQuestsOnMap(mapID)
+    if type(quests) == "table" then
+        for _, info in ipairs(quests) do
+            if info.questID == questID and info.x and info.y then
+                return mapID, info.x, info.y
+            end
+        end
+    end
+    return nil, nil, nil
+end
+
+local function TryQuestWaypoint(questID, title, wpMapID)
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
+        C_SuperTrack.SetSuperTrackedQuestID(questID)
+    end
+    if C_QuestLog and C_QuestLog.GetNextWaypoint then
+        local mapID, x, y = C_QuestLog.GetNextWaypoint(questID)
+        if mapID and x and y then
+            return SetTomTomOrPin(mapID, x, y, title)
+        end
+    end
+    local playerMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player") or nil
+    local m, x, y = FindQuestPOIOnMap(questID, playerMap)
+    if not m and wpMapID and wpMapID ~= playerMap then
+        m, x, y = FindQuestPOIOnMap(questID, wpMapID)
+    end
+    if m and x and y then
+        return SetTomTomOrPin(m, x, y, title)
+    end
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
+        print(string.format(ns.L.MSG_WP_QUEST, title))
+        return true
+    end
+    return false
+end
+
 function ns.SetTaskWaypoint(index, preferQuestObjective)
     local task = ns.GetTasks()[index]
     if not task or task.type == "HEADER" then return false end
 
-    if preferQuestObjective and task.type == "Q" and task.refId then
-        if C_QuestLog and C_QuestLog.GetNextWaypoint then
-            local mapID, x, y = C_QuestLog.GetNextWaypoint(task.refId)
-            if mapID and x and y then
-                if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
-                    C_SuperTrack.SetSuperTrackedQuestID(task.refId)
-                end
-                return SetTomTomOrPin(mapID, x, y, task.title)
-            end
-        end
-        if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
-            C_SuperTrack.SetSuperTrackedQuestID(task.refId)
-            print(string.format(ns.L.MSG_WP_QUEST, task.title))
+    local isOnQuest = (task.type == "Q" and task.refId and C_QuestLog and C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(task.refId)) == true
+    local wpMapID = task.wp and task.wp.mapID or nil
+
+    -- Quest already in log (or QUEST_ACCEPTED): prefer WoW live objective / turn-in coords
+    if (preferQuestObjective or isOnQuest) and task.type == "Q" and task.refId then
+        if TryQuestWaypoint(task.refId, task.title, wpMapID) then
             return true
         end
     end
 
+    -- Not yet accepted (or fallback): use imported [WP:MapID:X:Y] (quest giver)
     if task.wp and task.wp.mapID and task.wp.x and task.wp.y then
         return SetTomTomOrPin(task.wp.mapID, task.wp.x / 100, task.wp.y / 100, task.title)
     elseif task.type == "Q" and task.refId then
-        if C_QuestLog and C_QuestLog.GetNextWaypoint then
-            local mapID, x, y = C_QuestLog.GetNextWaypoint(task.refId)
-            if mapID and x and y then
-                if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
-                    C_SuperTrack.SetSuperTrackedQuestID(task.refId)
-                end
-                return SetTomTomOrPin(mapID, x, y, task.title)
-            end
-        end
-        if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
-            C_SuperTrack.SetSuperTrackedQuestID(task.refId)
-            print(string.format(ns.L.MSG_WP_QUEST, task.title))
+        if TryQuestWaypoint(task.refId, task.title, wpMapID) then
             return true
         end
     end

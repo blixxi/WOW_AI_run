@@ -52,6 +52,9 @@ function ns.SetActiveTab(tab)
         tab = "RUN"
     end
     AITodoDB.settings.activeTab = tab
+    if ns.ResetScroll then
+        ns.ResetScroll()
+    end
     if ns.RefreshUI then
         ns.RefreshUI()
     end
@@ -340,6 +343,7 @@ local TRACKED_EVENTS = {
     "TRANSMOG_COLLECTION_UPDATED",
     "BAG_UPDATE_DELAYED",
     "UPDATE_FACTION",
+    "ITEM_DATA_LOAD_RESULT",
 }
 
 local CHAR_EVENTS = {

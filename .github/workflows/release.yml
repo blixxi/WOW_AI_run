@@ -41,3 +41,32 @@ jobs:
           else
             gh release create "${{ github.ref_name }}" "dist/AITodoCompanion-${{ github.ref_name }}.zip" --title "${{ github.ref_name }}" --generate-notes
           fi
+
+  build-companion-exe:
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pywebview requests pyinstaller
+
+      - name: Build AITodoCompanion.exe
+        working-directory: py-client
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --name AITodoCompanion --icon icon.ico --add-data "ui;ui" --add-data "icon.ico;." app.py
+
+      - name: Upload EXE to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" "py-client/dist/AITodoCompanion.exe" --clobber

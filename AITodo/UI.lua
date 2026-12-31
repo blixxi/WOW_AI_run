@@ -194,11 +194,13 @@ local function AcquireRow(index)
         if not self.taskIndex or self.task.type == "HEADER" or self.task.type == "ZONE_ITEM" then return end
         if button == "LeftButton" then
             if IsShiftKeyDown() then
+                ns.ToggleTask(self.taskIndex)
+            elseif self.task.wp or (self.task.type == "Q" and self.task.refId) then
                 ns.SetTaskWaypoint(self.taskIndex)
             else
                 ns.ToggleTask(self.taskIndex)
             end
-        elseif button == "RightButton" then
+        elseif button == "RightButton" and IsShiftKeyDown() then
             ns.RemoveTask(self.taskIndex)
         end
     end)
@@ -490,6 +492,12 @@ function ns.RefreshUI()
     end
 
     contentFrame:SetHeight(math.max(1, yOffset))
+    if scrollFrame then
+        local maxScroll = math.max(0, yOffset - scrollFrame:GetHeight())
+        if scrollFrame:GetVerticalScroll() > maxScroll then
+            scrollFrame:SetVerticalScroll(maxScroll)
+        end
+    end
 
     if visibleIndex == 0 then
         if totalCount == 0 then
@@ -508,6 +516,12 @@ function ns.ApplyUILocale()
     if exportBtn then exportBtn.label:SetText(ns.L.BTN_EXPORT) end
     if navBtn then navBtn.label:SetText(ns.L.BTN_NAV) end
     if autoNavBtn then autoNavBtn.label:SetText(ns.L.BTN_AUTONAV) end
+end
+
+function ns.ResetScroll()
+    if scrollFrame then
+        scrollFrame:SetVerticalScroll(0)
+    end
 end
 
 function ns.ToggleMainFrame()
@@ -536,9 +550,11 @@ end
 function ns.InitUI()
     if mainFrame then return end
     local settings = AITodoDB.settings
+    local frameWidth = math.max(365, settings.width or 365)
+    settings.width = frameWidth
 
     mainFrame = CreateFrame("Frame", "AITodoFrame", UIParent, "BackdropTemplate")
-    mainFrame:SetSize(settings.width or 365, settings.height or 380)
+    mainFrame:SetSize(frameWidth, settings.height or 380)
     mainFrame:SetBackdrop(ns.BACKDROP_MAIN)
     mainFrame:SetBackdropColor(0.07, 0.08, 0.10, 0.90)
     mainFrame:SetBackdropBorderColor(0.22, 0.24, 0.28, 0.95)
@@ -633,7 +649,7 @@ function ns.InitUI()
         { key = "DAILY", label = ns.L.TAB_DAILY },
         { key = "WEEKLY", label = ns.L.TAB_WEEKLY },
     }
-    local tabWidth = math.floor(((settings.width or 365) - 16) / 3)
+    local tabWidth = math.floor((frameWidth - 16) / 3)
     for idx, td in ipairs(tabDefs) do
         local tBtn = ns.CreateCleanButton(tabBarFrame, td.label, tabWidth, 16, nil, function()
             ns.SetActiveTab(td.key)

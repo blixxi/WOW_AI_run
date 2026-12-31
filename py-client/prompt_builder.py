@@ -11,10 +11,17 @@ def build_full_prompt(
     target_tab: str = "RUN",
     faction_focus: str = "",
     rep_standing: str = "",
+    prompt_lang: str = "deDE",
 ) -> str:
+    if prompt_lang == "enUS":
+        lang_rule = "Use the official English WoW names (enUS) for all quests, NPCs, zones, factions, professions, and items, and write all notes in English."
+    else:
+        lang_rule = "Verwende durchgehend die offiziellen deutschen WoW-Namen (deDE) für alle Quests, NPCs, Zonen, Fraktionen, Berufe und Items sowie deutsche Hinweise."
+
     lines: list[str] = [
         "Du bist ein WoW Retail AllTheThings (ATT) Fresh-Account Completionist Coach.",
         "Antworte AUSSCHLIESSLICH mit der Aufgabenliste in einem ```text Codeblock im exakten AITodo-Format (keine Einleitung, keine Erklärungen außerhalb des Codeblocks).",
+        lang_rule,
         "",
         "Erlaubtes Format pro Zeile:",
         "- [Q:QuestID] [WP:MapID:X:Y] Kurzer Titel | Schritt-für-Schritt Hinweis (Annahme -> Erfüllung -> Abgabe)",
@@ -26,7 +33,7 @@ def build_full_prompt(
         "- [I:ItemID] Item-Name | Quelle",
         "- [REP:FactionID] Fraktion / Ruf-Ziel | Hinweis",
         "- Manuelle Aufgabe | Hinweis",
-        "Strukturiere die Liste mit '# Hauptgruppe / Fraktionsname' als Obermenü und '## Untergruppe' (z. B. '## Vorquests', '## Dailies: ...') darunter. [WP:MapID:X:Y] ist optional, wenn genaue Koordinaten bekannt sind.",
+        "Strukturiere die Liste mit '# Hauptgruppe / Fraktionsname' als Obermenü und '## Untergruppe' (z. B. '## Vorquests', '## Dailies: ...') darunter. Gib bei Quests möglichst IMMER [WP:MapID:X:Y] für den Questgeber (Questannahme) an – Ziel und Abgabe übernimmt WoW nach der Annahme automatisch.",
         "Falls eine Quest/Daily erst ab einer bestimmten Rufstufe verfügbar ist, füge [REQREP:FactionID:Stufe] vor dem Titel ein (1=Hasserfüllt, 2=Feindselig, 3=Unfreundlich, 4=Neutral, 5=Freundlich, 6=Wohlwollend, 7=Respektvoll, 8=Ehrfürchtig) - das Addon blendet sie automatisch aus, bis der Ruf erreicht ist.",
         "Falls eine Fraktion oder Daily eine einmalige Vorquest-Reihe benötigt: füge zuerst eine Untergruppe '## Vorquests (einmalig)' mit allen nötigen [Q:QuestID] Schritten ein und tagge abhängige Dailies mit [PREQ:LetzteVorquestID] (das Addon blendet die Dailies aus, bis die Vorquest erledigt ist).",
         f"Ziel-Tab in AITodo: {target_tab}",
@@ -51,19 +58,40 @@ def build_full_prompt(
                 f"- {c['key']}: Level {c['level']} {c['race']} {c['class']} in {c['zone']} (MapID: {c['mapID']}){prof_str}{rep_str}"
             )
 
-    lines.extend(["", "=== AKTUELLER TODO-STATUS ==="])
-    tasks = parsed_data.get("tasks", [])
-    if not tasks:
-        lines.append("(Noch keine Aufgaben vorhanden)")
+    if target_tab in ("DAILY", "WEEKLY") and selected_chars:
+        bucket_key = "dailyByChar" if target_tab == "DAILY" else "weeklyByChar"
+        buckets = parsed_data.get(bucket_key, {})
+        lines.extend(["", f"=== AKTUELLER TODO-STATUS ({target_tab}) ==="])
+        any_tasks = False
+        for c in selected_chars:
+            c_tasks = buckets.get(c["key"], [])
+            if c_tasks:
+                any_tasks = True
+                lines.append(f"[{c['key']}]")
+                for t in c_tasks:
+                    if t["type"] == "HEADER":
+                        lines.append(f"# {t['title']}")
+                    else:
+                        mark = "[x]" if t.get("done") else "[ ]"
+                        tag = f"[{t['type']}:{t['refId']}] " if t["type"] != "MANUAL" and t.get("refId") else ""
+                        note = f" | {t['note']}" if t.get("note") else ""
+                        lines.append(f"- {mark} {tag}{t['title']}{note}")
+        if not any_tasks:
+            lines.append(f"(Noch keine {target_tab}-Aufgaben für die ausgewählten Charaktere vorhanden)")
     else:
-        for t in tasks:
-            if t["type"] == "HEADER":
-                lines.append(f"# {t['title']}")
-            else:
-                mark = "[x]" if t.get("done") else "[ ]"
-                tag = f"[{t['type']}:{t['refId']}] " if t["type"] != "MANUAL" and t.get("refId") else ""
-                note = f" | {t['note']}" if t.get("note") else ""
-                lines.append(f"- {mark} {tag}{t['title']}{note}")
+        lines.extend(["", "=== AKTUELLER TODO-STATUS ==="])
+        tasks = parsed_data.get("tasks", [])
+        if not tasks:
+            lines.append("(Noch keine Aufgaben vorhanden)")
+        else:
+            for t in tasks:
+                if t["type"] == "HEADER":
+                    lines.append(f"# {t['title']}")
+                else:
+                    mark = "[x]" if t.get("done") else "[ ]"
+                    tag = f"[{t['type']}:{t['refId']}] " if t["type"] != "MANUAL" and t.get("refId") else ""
+                    note = f" | {t['note']}" if t.get("note") else ""
+                    lines.append(f"- {mark} {tag}{t['title']}{note}")
 
     lines.append("")
     zd = parsed_data.get("zoneDrops")
