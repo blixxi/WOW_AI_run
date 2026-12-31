@@ -1,4 +1,4 @@
-## v0.2.0-beta
+## v0.2.0
 
 ### In-Game Addon
 - **Run | Daily | Weekly Tabs**: Separate per-region `Run` checklist and per-character `Daily` / `Weekly` checklists with automatic server reset detection and live countdown timer
