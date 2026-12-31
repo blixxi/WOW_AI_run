@@ -1,4 +1,4 @@
-"""AITodo Companion (Alpha) — Single-window WinForms SplitContainer + dual Edge WebView2."""
+"""AITodo Companion — Single-window WinForms SplitContainer + dual Edge WebView2."""
 from __future__ import annotations
 
 import ctypes
@@ -435,7 +435,7 @@ def run_app() -> None:
     init_split = max(440, min(init_w - 440, int(cfg.get("SplitterDistance", 530) or 530)))
 
     form = Form()
-    form.Text = "AITodo Companion (Alpha)"
+    form.Text = "AITodo Companion"
     form.Size = Size(init_w, init_h)
     form.MinimumSize = Size(940, 620)
     form.StartPosition = FormStartPosition.CenterScreen
