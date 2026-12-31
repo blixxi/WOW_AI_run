@@ -1,6 +1,6 @@
 # AITodo – WoW Fresh-Account ATT AI Run Tracker
 
-A lightweight, modern **World of Warcraft (Retail)** addon + zero-dependency Windows **Companion Tool** (`AITodoCompanion.ps1`) for AI-assisted **AllTheThings (ATT)** completionist runs. Paste AI-generated task lists directly in-game, get automatic completion checks, optional **TomTom** / Map-Pin waypoints, live **ATT Zone Drops & Vendors** tracking, and **US/EU region separation**.
+A lightweight, modern **World of Warcraft (Retail)** addon + standalone Windows **Companion App** (`AITodoCompanion.exe`) for AI-assisted **AllTheThings (ATT)** completionist runs. Paste AI-generated task lists directly in-game, get automatic completion checks, smart **TomTom** / Map-Pin waypoints, live **ATT Zone Drops & Vendors** tracking, and **US/EU region separation**.
 
 > **Languages:** Supports **English (`enUS`)** and **German (`deDE`)** automatically via `GetLocale()`, or manually via `/todo lang auto|en|de`.
 
@@ -14,7 +14,7 @@ A lightweight, modern **World of Warcraft (Retail)** addon + zero-dependency Win
 | :---: | :---: |
 | ![In-Game Import Modal](docs/import.png) | ![AI Output as Codeblock](docs/promt.png) |
 
-**Desktop Companion (`AITodoCompanion.ps1`):**
+**Desktop Companion (`AITodoCompanion.exe`):**
 
 ![AITodo Companion Desktop Tool](docs/Companion%20Tool.png)
 
@@ -29,7 +29,7 @@ A lightweight, modern **World of Warcraft (Retail)** addon + zero-dependency Win
   - Transmog (`[TM:ItemID]`)
   - Bag/Bank Items (`[I:ItemID]`)
   - Manual tasks without an ID (click to toggle)
-- **TomTom & Waypoint Navigation (`Nav` / Shift-Click)**: Sets a TomTom arrow (with Blizzard Map-Pin fallback) for the next open task or any clicked row. Supports `[WP:MapID:X:Y]` / `@MapID,X,Y` and active quest tracking.
+- **TomTom & Waypoint Navigation (`Nav` / Left-Click)**: Left-click any quest or task with coordinates to set a TomTom arrow (with Blizzard Map-Pin fallback), and `Shift+Left-click` to toggle completion manually. Supports `[WP:MapID:X:Y]` / `@MapID,X,Y`, `IsOnQuest` + `GetQuestsOnMap` live quest POIs, and `Auto-Nav`.
 - **ATT Integration (Zone Drops & Vendors)**: Reads missing Zone Drops (`ZONE_DROPS`) and Vendors (`VENDORS`) for your current zone directly from **AllTheThings**, displays collapsible standing rows, and includes missing items in AI exports.
 - **US / EU Region Separation**: Automatically separates characters, tasks, and ATT zone data by region (`GetCurrentRegionName()`), even if Battle.net shares a `WTF\Account` folder across regions.
 - **Clean Dark UI**: Compact, draggable, collapsible, with completed-task filter (`Open`), position lock (`L`/`U`), and smooth mousewheel scrolling.
@@ -53,13 +53,12 @@ Copy the `AITodo` folder into your WoW Retail AddOns directory:
 - `/todo clear` – Clear current task list
 - `/todo reset` – Reset window position
 
-## Desktop Companion (`AITodoCompanion.bat` / `.ps1`)
-Run `AITodoCompanion.bat` (located next to `AITodo/`) for a modern Windows PowerShell WPF GUI with **zero external dependencies**:
-- **Account & Region Selector:** Pick your `_retail_` folder, `WTF\Account` folder, and Region (`US` / `EU` / `All`).
+## Desktop Companion (`AITodoCompanion.exe` / `py-client`)
+Download `AITodoCompanion.exe` from the [GitHub Releases](../../releases) page (or run `py-client\run.bat` from source) for a unified Windows WebView2 Companion:
+- **Embedded AI Web Chat + Optional Gemini API:** Chat directly with **Gemini**, **ChatGPT**, or **Claude** side-by-side with your WoW data (1-click **Prompt -> WebView** and **<- Pull Response**), or optionally use your own Gemini API key (`%APPDATA%\AITodoCompanion\config.json`).
+- **Account, Region & Tab Support:** Pick your `_retail_` folder, `WTF\Account`, Region (`US` / `EU` / `All`), and target tab (`RUN` / `DAILY` / `WEEKLY`) with cascading Expansion/Faction focus and `DE` / `EN` WoW name language selection.
 - **Run Characters (`AITodoDB.chars`):** Check/uncheck which characters belong to your Run so AH alts stay excluded.
-- **Gemini API & Web-Chat Support:** Connect your own Gemini API key (stored locally in `%APPDATA%\AITodoCompanion\config.json`) or use **Copy Prompt (Web-Chat)** for any AI chat.
-- **1-Click Addon Sync (`Sync`):** Copies `AITodo/` to your configured `_retail_\Interface\AddOns\AITodo` folder and checks your installed ATT version against `X-Tested-ATT-Version`.
-- **In-Game Handoff:** Copy the generated list to clipboard (`/todo import`) or write directly to `AITodo.lua` (`pendingImportByRegion`) while logged out.
+- **In-Game Handoff:** Copy the generated list to clipboard (`/todo import`) or write directly to `AITodo.lua` while logged out.
 
 ## AI Prompt Template
 If you want to prompt any AI manually without the Companion, use this template:
@@ -83,18 +82,25 @@ You can separate sections with "# Header". [WP:MapID:X:Y] is optional.
 WOW_AI_run/
 ├── .gitignore
 ├── LICENSE
+├── CHANGELOG.md
+├── RELEASE_NOTES.md
 ├── README.md
-├── AITodoCompanion.bat
-├── AITodoCompanion.ps1
 ├── docs/
-│   ├── Clean.png
-│   ├── Companion Tool.png
-│   ├── import.png
-│   ├── promt.png
-│   └── todo_item.png
+├── py-client/
+│   ├── app.py
+│   ├── factions.py
+│   ├── lua_io.py
+│   ├── prompt_builder.py
+│   ├── run.bat
+│   └── ui/index.html
 └── AITodo/
     ├── AITodo.toc
     ├── Locales.lua
     ├── Core.lua
-    └── UI.lua
+    ├── Tracking.lua
+    ├── Parser.lua
+    ├── ATT.lua
+    ├── Modal.lua
+    ├── UI.lua
+    └── icon.png
 ```

@@ -18,7 +18,7 @@
   - Added localized `/todo help` (and `/todo ?`) command and verified **AllTheThings v5.5.12** / WoW Interface `120200`
 
 ### Companion App
-- **Unified WebView2 Companion (`py-client` / `AITodoCompanion.exe`)**: Single-window desktop app combining the AITodo sidebar with an embedded AI web chat (`Gemini`, `ChatGPT`, `Claude`) and optional Gemini API mode
+- **Unified WebView2 Companion (`py-client` / `AITodoCompanion.exe`)**: Replaces the legacy PowerShell script with a single-window desktop app combining the AITodo sidebar, an embedded AI web chat (`Gemini`, `ChatGPT`, `Claude`), and an optional Gemini API mode
 - **Daily/Weekly, Language & Faction Focus**: Reads per-character `Daily`/`Weekly` task lists, supports `DE`/`EN` WoW name language selection, cascading Expansion/Faction selection (plus custom faction input), and writes imports cleanly per character and tab
 
 ## v0.1.0

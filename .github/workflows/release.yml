@@ -24,24 +24,6 @@ jobs:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Package AITodo Companion ZIP
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          mkdir -p dist/AITodoCompanion
-          cp AITodoCompanion.bat AITodoCompanion.ps1 README.md LICENSE dist/AITodoCompanion/
-          (cd dist && zip -r AITodoCompanion-${{ github.ref_name }}.zip AITodoCompanion)
-
-      - name: Attach Companion ZIP to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
-            gh release upload "${{ github.ref_name }}" "dist/AITodoCompanion-${{ github.ref_name }}.zip" --clobber
-          else
-            gh release create "${{ github.ref_name }}" "dist/AITodoCompanion-${{ github.ref_name }}.zip" --title "${{ github.ref_name }}" --generate-notes
-          fi
-
   build-companion-exe:
     needs: release
     if: startsWith(github.ref, 'refs/tags/')

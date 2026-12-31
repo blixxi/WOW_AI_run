@@ -8,8 +8,6 @@ move-folders:
   AITodo/AITodo: AITodo
 
 ignore:
-  - AITodoCompanion.bat
-  - AITodoCompanion.ps1
   - CHANGELOG.md
   - RELEASE_NOTES.md
   - docs
