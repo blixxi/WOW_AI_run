@@ -38,7 +38,7 @@ function ns.GetReputationProgress(factionID)
     return nil
 end
 
-function ns.IsTaskUnlocked(task)
+function ns.IsTaskRepUnlocked(task)
     if not task then return true end
     if task.reqRep and task.reqRep.factionID and task.reqRep.minReaction then
         local rep = ns.GetReputationProgress(task.reqRep.factionID)
@@ -46,18 +46,50 @@ function ns.IsTaskUnlocked(task)
             return false
         end
     end
-    if type(task.preq) == "table" and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
-        for _, qid in ipairs(task.preq) do
-            if not C_QuestLog.IsQuestFlaggedCompleted(qid) then
-                return false
-            end
-        end
-    end
     return true
 end
 
-function ns.IsTaskRepUnlocked(task)
-    return ns.IsTaskUnlocked(task)
+function ns.GetMissingQuestPrereqs(task)
+    if not task or task.type == "HEADER" then return nil end
+    if ns.IsTaskDone(task) then return nil end
+    if task.type == "Q" and task.refId and C_QuestLog and C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(task.refId) then
+        return nil
+    end
+    if not C_QuestLog or not C_QuestLog.IsQuestFlaggedCompleted then
+        return nil
+    end
+
+    local seen = {}
+    local missing = {}
+    local function CheckList(list)
+        if type(list) ~= "table" then return end
+        for _, qid in ipairs(list) do
+            local id = tonumber(qid)
+            if id and not seen[id] then
+                seen[id] = true
+                if not C_QuestLog.IsQuestFlaggedCompleted(id) then
+                    table.insert(missing, id)
+                end
+            end
+        end
+    end
+
+    CheckList(task.preq)
+    if task.type == "Q" and task.refId and ns.GetATTQuestPrereqs then
+        CheckList(ns.GetATTQuestPrereqs(task.refId))
+    end
+
+    return (#missing > 0) and missing or nil
+end
+
+function ns.IsTaskUnlocked(task)
+    if not ns.IsTaskRepUnlocked(task) then
+        return false
+    end
+    if ns.GetMissingQuestPrereqs(task) then
+        return false
+    end
+    return true
 end
 
 function ns.CheckAutoCompletion(task)
