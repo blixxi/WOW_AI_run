@@ -98,6 +98,34 @@ local function AcquireRow(index)
     row.divider:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -4, 1)
     row.divider:SetColorTexture(0.33, 0.80, 1.0, 0.25)
 
+    -- Secure NPC target & raid-mark button (only shown when task.npc is set)
+    row.targetBtn = CreateFrame("Button", nil, row, "SecureActionButtonTemplate")
+    row.targetBtn:SetSize(16, 16)
+    row.targetBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    row.targetBtn:RegisterForClicks("LeftButtonUp")
+    row.targetBtn:SetAttribute("type", "macro")
+    row.targetBtn.icon = row.targetBtn:CreateTexture(nil, "OVERLAY")
+    row.targetBtn.icon:SetAllPoints()
+    row.targetBtn.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+    row.targetBtn:SetScript("PostClick", function()
+        if UnitExists("target") then
+            local iconIdx = UnitCanAttack("player", "target") and 7 or 1
+            SetRaidTarget("target", iconIdx)
+        end
+    end)
+    row.targetBtn:SetScript("OnEnter", function(self)
+        if not self.npcName then return end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine(string.format(ns.L.TARGET_BTN_TIP, self.npcName), 1, 0.85, 0.3)
+        GameTooltip:AddLine(ns.L.TARGET_BTN_SUBTIP, 0.75, 0.82, 0.90)
+        GameTooltip:Show()
+    end)
+    row.targetBtn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    row.targetBtn:Hide()
+
     row:SetScript("OnEnter", function(self)
         if not self.task then return end
         if self.task.type == "ZONE_HEADER" then
@@ -276,8 +304,12 @@ function ns.RefreshUI()
     end
 
     -- Hide all pooled rows first
+    local inCombat = InCombatLockdown and InCombatLockdown()
     for _, row in ipairs(rowPool) do
         row:Hide()
+        if not inCombat and row.targetBtn then
+            row.targetBtn:Hide()
+        end
     end
 
     local visibleIndex = 0
@@ -366,6 +398,8 @@ function ns.RefreshUI()
                 row.check:Hide()
                 row.badge:SetText("")
                 row.badge:SetWidth(1)
+                row.targetBtn.npcName = nil
+                if not inCombat then row.targetBtn:Hide() end
                 row.text:ClearAllPoints()
                 row.text:SetPoint("LEFT", row, "LEFT", (lvl == 2) and 14 or 4, 0)
                 row.text:SetPoint("RIGHT", row, "RIGHT", -4, 0)
@@ -390,6 +424,21 @@ function ns.RefreshUI()
                     row.checkFill:Hide()
                 end
 
+                local rightPad = -6
+                if task.npc and task.npc ~= "" then
+                    row.targetBtn.npcName = task.npc
+                    if not inCombat then
+                        row.targetBtn:SetAttribute("macrotext", "/targetexact " .. task.npc .. "\n/target [noexists] " .. task.npc)
+                        row.targetBtn:Show()
+                    end
+                    rightPad = -24
+                else
+                    row.targetBtn.npcName = nil
+                    if not inCombat then
+                        row.targetBtn:Hide()
+                    end
+                end
+
                 if task.type ~= "MANUAL" then
                     local c = TYPE_COLORS[task.type] or TYPE_COLORS.MANUAL
                     row.badge:SetText(task.type)
@@ -397,13 +446,13 @@ function ns.RefreshUI()
                     row.badge:SetWidth(22)
                     row.text:ClearAllPoints()
                     row.text:SetPoint("LEFT", row.badge, "RIGHT", 4, 0)
-                    row.text:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+                    row.text:SetPoint("RIGHT", row, "RIGHT", rightPad, 0)
                 else
                     row.badge:SetText("")
                     row.badge:SetWidth(1)
                     row.text:ClearAllPoints()
                     row.text:SetPoint("LEFT", row.check, "RIGHT", 6, 0)
-                    row.text:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+                    row.text:SetPoint("RIGHT", row, "RIGHT", rightPad, 0)
                 end
 
                 local displayTitle = task.title
@@ -450,6 +499,8 @@ function ns.RefreshUI()
         zRow.check:Hide()
         zRow.badge:SetText("")
         zRow.badge:SetWidth(1)
+        zRow.targetBtn.npcName = nil
+        if not inCombat then zRow.targetBtn:Hide() end
         zRow.text:ClearAllPoints()
         zRow.text:SetPoint("LEFT", zRow, "LEFT", 4, 0)
         zRow.text:SetPoint("RIGHT", zRow, "RIGHT", -4, 0)
@@ -470,6 +521,8 @@ function ns.RefreshUI()
                 iRow:SetPoint("TOPRIGHT", contentFrame, "TOPRIGHT", 0, -yOffset)
                 iRow.check:Hide()
                 iRow.divider:Hide()
+                iRow.targetBtn.npcName = nil
+                if not inCombat then iRow.targetBtn:Hide() end
 
                 local c = TYPE_COLORS.TM
                 iRow.badge:SetText("ATT")

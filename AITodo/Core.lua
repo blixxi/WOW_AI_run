@@ -232,6 +232,12 @@ local function EnsureDB()
     for k, v in pairs(DEFAULT_SETTINGS) do
         if AITodoDB.settings[k] == nil then AITodoDB.settings[k] = v end
     end
+
+    local prevVersion = tonumber(AITodoDB.dbVersion) or 1
+    if prevVersion < 2 then
+        AITodoDB.settings.width = math.max(365, AITodoDB.settings.width or 365)
+    end
+    AITodoDB.dbVersion = 2
 end
 
 local function CollectProfessions()
@@ -344,6 +350,7 @@ local TRACKED_EVENTS = {
     "BAG_UPDATE_DELAYED",
     "UPDATE_FACTION",
     "ITEM_DATA_LOAD_RESULT",
+    "PLAYER_REGEN_ENABLED",
 }
 
 local CHAR_EVENTS = {

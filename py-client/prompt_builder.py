@@ -34,6 +34,7 @@ def build_full_prompt(
         "- [REP:FactionID] Fraktion / Ruf-Ziel | Hinweis",
         "- Manuelle Aufgabe | Hinweis",
         "Strukturiere die Liste mit '# Hauptgruppe / Fraktionsname' als Obermenü und '## Untergruppe' (z. B. '## Vorquests', '## Dailies: ...') darunter. Gib bei Quests möglichst IMMER [WP:MapID:X:Y] für den Questgeber (Questannahme) an – Ziel und Abgabe übernimmt WoW nach der Annahme automatisch.",
+        "Falls ein bestimmter NPC (Questgeber, Ziel-Mob, Händler, Rare) gesucht werden muss, füge optional [NPC:Exakter Name] vor dem Titel ein (ermöglicht 1-Klick-Anvisieren & Markieren im Addon).",
         "Falls eine Quest/Daily erst ab einer bestimmten Rufstufe verfügbar ist, füge [REQREP:FactionID:Stufe] vor dem Titel ein (1=Hasserfüllt, 2=Feindselig, 3=Unfreundlich, 4=Neutral, 5=Freundlich, 6=Wohlwollend, 7=Respektvoll, 8=Ehrfürchtig) - das Addon blendet sie automatisch aus, bis der Ruf erreicht ist.",
         "Falls eine Fraktion oder Daily eine einmalige Vorquest-Reihe benötigt: füge zuerst eine Untergruppe '## Vorquests (einmalig)' mit allen nötigen [Q:QuestID] Schritten ein und tagge abhängige Dailies mit [PREQ:LetzteVorquestID] (das Addon blendet die Dailies aus, bis die Vorquest erledigt ist).",
         f"Ziel-Tab in AITodo: {target_tab}",

@@ -103,6 +103,14 @@ function ns.ParseTasks(rawText)
                     title = ns.Trim(title:gsub("%[[pP][rR][eE][qQ]:[%d,]+%]", "", 1))
                 end
 
+                local npc = nil
+                local npcTag = title:match("%[[nN][pP][cC]:([^%]]+)%]")
+                if npcTag then
+                    npc = ns.Trim(npcTag)
+                    if npc == "" then npc = nil end
+                    title = ns.Trim(title:gsub("%[[nN][pP][cC]:[^%]]+%]", "", 1))
+                end
+
                 if title ~= "" then
                     local task = {
                         type = taskType,
@@ -112,6 +120,7 @@ function ns.ParseTasks(rawText)
                         wp = wp,
                         reqRep = reqRep,
                         preq = preq,
+                        npc = npc,
                         manualDone = preChecked,
                         autoDone = false,
                     }
@@ -187,8 +196,9 @@ function ns.ExportTasks()
                 end
                 preqTag = string.format("[PREQ:%s] ", table.concat(strIds, ","))
             end
+            local npcTag = task.npc and string.format("[NPC:%s] ", task.npc) or ""
             local notePart = task.note and (" | " .. task.note) or ""
-            table.insert(lines, string.format("- %s %s%s%s%s%s%s", mark, tag, wpTag, reqRepTag, preqTag, task.title, notePart))
+            table.insert(lines, string.format("- %s %s%s%s%s%s%s%s", mark, tag, wpTag, reqRepTag, preqTag, npcTag, task.title, notePart))
         end
     end
 

@@ -40,6 +40,8 @@ local LOCALES = {
         TOOLTIP_CONTROLS_WP = "Left-click: Waypoint  |  Shift-click: Toggle  |  Shift+Right-click: Remove",
         TOOLTIP_WP_LABEL = "Waypoint:",
         TOOLTIP_WP_VALUE = "Map %d (%.1f, %.1f)",
+        TARGET_BTN_TIP = "Target & Mark: %s",
+        TARGET_BTN_SUBTIP = "Star (Friendly) / Cross (Hostile)",
 
         BTN_NAV = "Nav",
         BTN_NAV_TIP = "Set waypoint to next open task",
@@ -149,6 +151,8 @@ local LOCALES = {
         TOOLTIP_CONTROLS_WP = "Linksklick: Wegpunkt  |  Shift-Klick: Abhaken  |  Shift+Rechtsklick: Entfernen",
         TOOLTIP_WP_LABEL = "Wegpunkt:",
         TOOLTIP_WP_VALUE = "Karte %d (%.1f, %.1f)",
+        TARGET_BTN_TIP = "Anvisieren & Markieren: %s",
+        TARGET_BTN_SUBTIP = "Stern (Freundlich) / Kreuz (Feindlich)",
 
         BTN_NAV = "Nav",
         BTN_NAV_TIP = "Wegpunkt zur nächsten offenen Aufgabe setzen",
