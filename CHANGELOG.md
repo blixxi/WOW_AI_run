@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.3.1
+- Fixed GitHub Actions Windows release upload (`shell: bash`) for `AITodoCompanion.exe` (includes all `v0.3.0` addon & companion features)
+
 ## v0.3.0
 ### In-Game Addon
 - **Settings Window (`/todo config` & Gear Button)**: Moved `Lock Position`, `Hide Completed`, `Auto-Nav`, ATT scope/sections, language switcher, and reset/clear actions into a clean settings dialog (`Settings.lua`)

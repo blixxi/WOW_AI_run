@@ -2,7 +2,7 @@
 ## Title: AITodo
 ## Notes: Clean AI-assisted To-Do tracker for Fresh-Account ATT runs
 ## Author: Devel aka Bjoern
-## Version: 0.3.0
+## Version: 0.3.1
 ## IconTexture: Interface\AddOns\AITodo\icon
 ## X-Curse-Project-ID: 1906127
 ## X-Tested-ATT-Version: 5.5.12
