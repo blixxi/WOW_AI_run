@@ -48,6 +48,7 @@ jobs:
           pyinstaller --noconfirm --onefile --windowed --name AITodoCompanion --icon icon.ico --add-data "ui;ui" --add-data "icon.ico;." --add-data "AITODO_RULES.md;." app.py
 
       - name: Upload EXE to GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
