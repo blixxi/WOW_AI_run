@@ -35,9 +35,122 @@ local closeBtn
 local exportBtn
 local importBtn
 local navBtn
-local autoNavBtn
+local settingsBtn
 
 local rowPool = {}
+
+local function ResolveTaskNPCState(task)
+    if not task then return nil, false end
+    local npcStr = task.npc
+    local isObjective = false
+
+    if task.type == "Q" and task.refId and C_QuestLog and C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(task.refId) then
+        local isReady = (C_QuestLog.IsComplete and C_QuestLog.IsComplete(task.refId))
+            or (C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(task.refId))
+        if isReady then
+            npcStr = task.npcTurnIn or task.npc
+            isObjective = false
+        elseif task.npcObj and task.npcObj ~= "" then
+            npcStr = task.npcObj
+            isObjective = true
+        end
+    end
+
+    if npcStr and npcStr ~= "" then
+        return npcStr, isObjective
+    end
+    return nil, false
+end
+
+local function BuildTargetMacro(npcStr)
+    local names = {}
+    for part in tostring(npcStr):gmatch("[^,]+") do
+        local trimmed = ns.Trim(part)
+        if trimmed ~= "" then
+            table.insert(names, trimmed)
+        end
+    end
+    if #names == 0 then return nil end
+
+    local lines = { "/cleartarget [dead]" }
+    for idx, n in ipairs(names) do
+        if idx == 1 then
+            table.insert(lines, "/targetexact " .. n)
+        else
+            table.insert(lines, "/targetexact [noexists] " .. n)
+        end
+    end
+    for _, n in ipairs(names) do
+        table.insert(lines, "/target [noexists] " .. n)
+    end
+    table.insert(lines, "/tm [exists,harm] !7; [exists] !1")
+    return table.concat(lines, "\n")
+end
+
+local function ApplyQuestPhaseIcons(row, task, isDone)
+    row.qIcon1:Hide()
+    row.qIcon2:Hide()
+    row.qIcon1:SetTexCoord(0, 1, 0, 1)
+    row.qIcon2:SetTexCoord(0, 1, 0, 1)
+
+    if isDone or task.type ~= "Q" or not task.refId then
+        return nil
+    end
+
+    local qid = task.refId
+    local isOnQuest = C_QuestLog and C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(qid)
+    if not isOnQuest then
+        row.qIcon1:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon")
+        row.qIcon1:Show()
+        return row.qIcon1
+    end
+
+    local isReady = (C_QuestLog.IsComplete and C_QuestLog.IsComplete(qid))
+        or (C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(qid))
+    if isReady then
+        row.qIcon1:SetTexture("Interface\\GossipFrame\\ActiveQuestIcon")
+        row.qIcon1:Show()
+        return row.qIcon1
+    end
+
+    local hasMonster, hasLoot = false, false
+    if C_QuestLog.GetQuestObjectives then
+        local objs = C_QuestLog.GetQuestObjectives(qid)
+        if type(objs) == "table" then
+            for _, obj in ipairs(objs) do
+                if not obj.finished then
+                    if obj.type == "monster" then
+                        hasMonster = true
+                    elseif obj.type == "item" or obj.type == "object" then
+                        hasLoot = true
+                    end
+                end
+            end
+        end
+    end
+
+    if hasLoot and (hasMonster or (task.npcObj and task.npcObj ~= "")) then
+        row.qIcon1:SetTexture("Interface\\CharacterFrame\\UI-StateIcon")
+        row.qIcon1:SetTexCoord(0.5, 1.0, 0.0, 0.5)
+        row.qIcon1:Show()
+        row.qIcon2:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+        row.qIcon2:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        row.qIcon2:Show()
+        return row.qIcon2
+    elseif hasMonster then
+        row.qIcon1:SetTexture("Interface\\CharacterFrame\\UI-StateIcon")
+        row.qIcon1:SetTexCoord(0.5, 1.0, 0.0, 0.5)
+        row.qIcon1:Show()
+        return row.qIcon1
+    elseif hasLoot then
+        row.qIcon1:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+        row.qIcon1:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        row.qIcon1:Show()
+        return row.qIcon1
+    end
+
+    return nil
+end
 
 local function SavePosition()
     if not mainFrame or not AITodoDB or not AITodoDB.settings then return end
@@ -84,6 +197,17 @@ local function AcquireRow(index)
     row.badge:SetPoint("LEFT", row.check, "RIGHT", 6, 0)
     row.badge:SetJustifyH("LEFT")
 
+    -- Optional Quest phase icons (!, combat swords, loot bag, ?)
+    row.qIcon1 = row:CreateTexture(nil, "OVERLAY")
+    row.qIcon1:SetSize(14, 14)
+    row.qIcon1:SetPoint("LEFT", row.badge, "RIGHT", 2, 0)
+    row.qIcon1:Hide()
+
+    row.qIcon2 = row:CreateTexture(nil, "OVERLAY")
+    row.qIcon2:SetSize(14, 14)
+    row.qIcon2:SetPoint("LEFT", row.qIcon1, "RIGHT", 1, 0)
+    row.qIcon2:Hide()
+
     -- Title
     row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.text:SetPoint("LEFT", row.badge, "RIGHT", 4, 0)
@@ -101,18 +225,13 @@ local function AcquireRow(index)
     -- Secure NPC target & raid-mark button (only shown when task.npc is set)
     row.targetBtn = CreateFrame("Button", nil, row, "SecureActionButtonTemplate")
     row.targetBtn:SetSize(16, 16)
+    row.targetBtn:SetFrameLevel(row:GetFrameLevel() + 2)
     row.targetBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    row.targetBtn:RegisterForClicks("LeftButtonUp")
+    row.targetBtn:RegisterForClicks("AnyUp", "AnyDown")
     row.targetBtn:SetAttribute("type", "macro")
     row.targetBtn.icon = row.targetBtn:CreateTexture(nil, "OVERLAY")
     row.targetBtn.icon:SetAllPoints()
     row.targetBtn.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
-    row.targetBtn:SetScript("PostClick", function()
-        if UnitExists("target") then
-            local iconIdx = UnitCanAttack("player", "target") and 7 or 1
-            SetRaidTarget("target", iconIdx)
-        end
-    end)
     row.targetBtn:SetScript("OnEnter", function(self)
         if not self.npcName then return end
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -271,10 +390,6 @@ function ns.RefreshUI()
         end
     end
 
-    ns.SetButtonActive(filterBtn, settings.hideCompleted)
-    ns.SetButtonActive(lockBtn, settings.locked)
-    ns.SetButtonActive(autoNavBtn, settings.autoNav == true)
-    lockBtn.label:SetText(settings.locked and "L" or "U")
     collapseBtn.label:SetText(settings.collapsed and "+" or "-")
 
     if settings.collapsed then
@@ -398,6 +513,8 @@ function ns.RefreshUI()
                 row.check:Hide()
                 row.badge:SetText("")
                 row.badge:SetWidth(1)
+                row.qIcon1:Hide()
+                row.qIcon2:Hide()
                 row.targetBtn.npcName = nil
                 if not inCombat then row.targetBtn:Hide() end
                 row.text:ClearAllPoints()
@@ -425,10 +542,17 @@ function ns.RefreshUI()
                 end
 
                 local rightPad = -6
-                if task.npc and task.npc ~= "" then
-                    row.targetBtn.npcName = task.npc
+                local activeNpc, isObjective = ResolveTaskNPCState(task)
+                local macroText = activeNpc and BuildTargetMacro(activeNpc) or nil
+                if activeNpc and macroText then
+                    row.targetBtn.npcName = activeNpc
+                    row.targetBtn.icon:SetTexture(
+                        isObjective
+                            and "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7"
+                            or "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"
+                    )
                     if not inCombat then
-                        row.targetBtn:SetAttribute("macrotext", "/targetexact " .. task.npc .. "\n/target [noexists] " .. task.npc)
+                        row.targetBtn:SetAttribute("macrotext", macroText)
                         row.targetBtn:Show()
                     end
                     rightPad = -24
@@ -443,13 +567,16 @@ function ns.RefreshUI()
                     local c = TYPE_COLORS[task.type] or TYPE_COLORS.MANUAL
                     row.badge:SetText(task.type)
                     row.badge:SetTextColor(c[1], c[2], c[3], isDone and 0.45 or 0.95)
-                    row.badge:SetWidth(22)
+                    row.badge:SetWidth((task.type == "Q") and 14 or 22)
+                    local lastIcon = ApplyQuestPhaseIcons(row, task, isDone)
                     row.text:ClearAllPoints()
-                    row.text:SetPoint("LEFT", row.badge, "RIGHT", 4, 0)
+                    row.text:SetPoint("LEFT", lastIcon or row.badge, "RIGHT", 4, 0)
                     row.text:SetPoint("RIGHT", row, "RIGHT", rightPad, 0)
                 else
                     row.badge:SetText("")
                     row.badge:SetWidth(1)
+                    row.qIcon1:Hide()
+                    row.qIcon2:Hide()
                     row.text:ClearAllPoints()
                     row.text:SetPoint("LEFT", row.check, "RIGHT", 6, 0)
                     row.text:SetPoint("RIGHT", row, "RIGHT", rightPad, 0)
@@ -499,6 +626,8 @@ function ns.RefreshUI()
         zRow.check:Hide()
         zRow.badge:SetText("")
         zRow.badge:SetWidth(1)
+        zRow.qIcon1:Hide()
+        zRow.qIcon2:Hide()
         zRow.targetBtn.npcName = nil
         if not inCombat then zRow.targetBtn:Hide() end
         zRow.text:ClearAllPoints()
@@ -514,20 +643,23 @@ function ns.RefreshUI()
             for _, item in ipairs(attData.missing) do
                 visibleIndex = visibleIndex + 1
                 local iRow = AcquireRow(visibleIndex)
+                local isQuestEntry = item.questID ~= nil
                 iRow.taskIndex = nil
-                iRow.task = { type = "ZONE_ITEM", title = item.name, refId = item.itemID }
+                iRow.task = { type = "ZONE_ITEM", title = item.name, refId = item.questID or item.itemID }
                 iRow:ClearAllPoints()
                 iRow:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 0, -yOffset)
                 iRow:SetPoint("TOPRIGHT", contentFrame, "TOPRIGHT", 0, -yOffset)
                 iRow.check:Hide()
                 iRow.divider:Hide()
+                iRow.qIcon1:Hide()
+                iRow.qIcon2:Hide()
                 iRow.targetBtn.npcName = nil
                 if not inCombat then iRow.targetBtn:Hide() end
 
-                local c = TYPE_COLORS.TM
-                iRow.badge:SetText("ATT")
+                local c = isQuestEntry and TYPE_COLORS.Q or TYPE_COLORS.TM
+                iRow.badge:SetText(isQuestEntry and "Q" or "ATT")
                 iRow.badge:SetTextColor(c[1], c[2], c[3], 0.95)
-                iRow.badge:SetWidth(24)
+                iRow.badge:SetWidth(isQuestEntry and 14 or 24)
                 iRow.text:ClearAllPoints()
                 iRow.text:SetPoint("LEFT", iRow.badge, "RIGHT", 4, 0)
                 iRow.text:SetPoint("RIGHT", iRow, "RIGHT", -6, 0)
@@ -540,8 +672,18 @@ function ns.RefreshUI()
     end
 
     if activeTab == "RUN" then
-        RenderATTSection(ns.GetZoneDrops(), ns.L.ZONE_DROPS_HEADER, "showZoneDrops")
-        RenderATTSection(ns.GetZoneVendors(), ns.L.ZONE_VENDORS_HEADER, "showZoneVendors")
+        if settings.attShowDrops ~= false then
+            RenderATTSection(ns.GetZoneDrops(), ns.L.ZONE_DROPS_HEADER, "showZoneDrops")
+        end
+        if settings.attShowVendors ~= false then
+            RenderATTSection(ns.GetZoneVendors(), ns.L.ZONE_VENDORS_HEADER, "showZoneVendors")
+        end
+        if settings.attShowRares ~= false then
+            RenderATTSection(ns.GetZoneRares(), ns.L.ZONE_RARES_HEADER, "showZoneRares")
+        end
+        if settings.attShowEvents ~= false then
+            RenderATTSection(ns.GetZoneEvents(), ns.L.ZONE_EVENTS_HEADER, "showZoneEvents")
+        end
     end
 
     contentFrame:SetHeight(math.max(1, yOffset))
@@ -565,10 +707,8 @@ function ns.RefreshUI()
 end
 
 function ns.ApplyUILocale()
-    if filterBtn then filterBtn.label:SetText(ns.L.BTN_FILTER) end
     if exportBtn then exportBtn.label:SetText(ns.L.BTN_EXPORT) end
     if navBtn then navBtn.label:SetText(ns.L.BTN_NAV) end
-    if autoNavBtn then autoNavBtn.label:SetText(ns.L.BTN_AUTONAV) end
 end
 
 function ns.ResetScroll()
@@ -655,22 +795,19 @@ function ns.InitUI()
     end)
     collapseBtn:SetPoint("RIGHT", closeBtn, "LEFT", -3, 0)
 
-    lockBtn = ns.CreateCleanButton(headerFrame, "U", 20, 18, function() return ns.L.BTN_LOCK_TIP end, function()
-        AITodoDB.settings.locked = not AITodoDB.settings.locked
-        ns.RefreshUI()
+    settingsBtn = ns.CreateCleanButton(headerFrame, "", 20, 18, function() return ns.L.BTN_SETTINGS_TIP end, function()
+        if ns.ToggleSettings then ns.ToggleSettings() end
     end)
-    lockBtn:SetPoint("RIGHT", collapseBtn, "LEFT", -3, 0)
-
-    filterBtn = ns.CreateCleanButton(headerFrame, ns.L.BTN_FILTER, 40, 18, function() return ns.L.BTN_FILTER_TIP end, function()
-        AITodoDB.settings.hideCompleted = not AITodoDB.settings.hideCompleted
-        ns.RefreshUI()
-    end)
-    filterBtn:SetPoint("RIGHT", lockBtn, "LEFT", -3, 0)
+    settingsBtn:SetPoint("RIGHT", collapseBtn, "LEFT", -3, 0)
+    settingsBtn.gear = settingsBtn:CreateTexture(nil, "OVERLAY")
+    settingsBtn.gear:SetSize(13, 13)
+    settingsBtn.gear:SetPoint("CENTER", 0, 0)
+    settingsBtn.gear:SetTexture("Interface\\Buttons\\UI-OptionsButton")
 
     exportBtn = ns.CreateCleanButton(headerFrame, ns.L.BTN_EXPORT, 30, 18, function() return ns.L.BTN_EXPORT_TIP end, function()
         ns.ShowModal("EXPORT")
     end)
-    exportBtn:SetPoint("RIGHT", filterBtn, "LEFT", -3, 0)
+    exportBtn:SetPoint("RIGHT", settingsBtn, "LEFT", -3, 0)
 
     importBtn = ns.CreateCleanButton(headerFrame, "+", 20, 18, function() return ns.L.BTN_IMPORT_TIP end, function()
         ns.ShowModal("IMPORT")
@@ -681,12 +818,6 @@ function ns.InitUI()
         ns.SetNextWaypoint()
     end)
     navBtn:SetPoint("RIGHT", importBtn, "LEFT", -3, 0)
-
-    autoNavBtn = ns.CreateCleanButton(headerFrame, ns.L.BTN_AUTONAV, 34, 18, function() return ns.L.BTN_AUTONAV_TIP end, function()
-        AITodoDB.settings.autoNav = not AITodoDB.settings.autoNav
-        ns.RefreshUI()
-    end)
-    autoNavBtn:SetPoint("RIGHT", navBtn, "LEFT", -3, 0)
 
     -- Tab Bar (Run | Daily | Weekly)
     tabBarFrame = CreateFrame("Frame", nil, mainFrame, "BackdropTemplate")

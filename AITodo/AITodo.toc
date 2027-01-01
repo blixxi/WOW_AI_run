@@ -15,4 +15,5 @@ Tracking.lua
 Parser.lua
 ATT.lua
 Modal.lua
+Settings.lua
 UI.lua

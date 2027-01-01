@@ -7,6 +7,13 @@ local DEFAULT_SETTINGS = {
     hideCompleted = false,
     showZoneDrops = false,
     showZoneVendors = false,
+    showZoneRares = false,
+    showZoneEvents = false,
+    attScope = "SUBZONE",
+    attShowDrops = true,
+    attShowVendors = true,
+    attShowRares = true,
+    attShowEvents = true,
     autoNav = false,
     activeTab = "RUN",
     shown = true,
@@ -134,6 +141,16 @@ function ns.GetZoneVendors()
     return AITodoDB.zoneVendorsByRegion[ns.GetCurrentRegion()]
 end
 
+function ns.GetZoneRares()
+    if not AITodoDB or not AITodoDB.zoneRaresByRegion then return nil end
+    return AITodoDB.zoneRaresByRegion[ns.GetCurrentRegion()]
+end
+
+function ns.GetZoneEvents()
+    if not AITodoDB or not AITodoDB.zoneEventsByRegion then return nil end
+    return AITodoDB.zoneEventsByRegion[ns.GetCurrentRegion()]
+end
+
 function ns.GetResetRemainingText(tab)
     local target = tab or ns.GetActiveTab()
     local secs, fmt = nil, nil
@@ -220,6 +237,14 @@ local function EnsureDB()
     if type(AITodoDB.zoneVendorsByRegion) ~= "table" then AITodoDB.zoneVendorsByRegion = {} end
     if type(AITodoDB.zoneVendorsByRegion[region]) ~= "table" then
         AITodoDB.zoneVendorsByRegion[region] = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
+    end
+    if type(AITodoDB.zoneRaresByRegion) ~= "table" then AITodoDB.zoneRaresByRegion = {} end
+    if type(AITodoDB.zoneRaresByRegion[region]) ~= "table" then
+        AITodoDB.zoneRaresByRegion[region] = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
+    end
+    if type(AITodoDB.zoneEventsByRegion) ~= "table" then AITodoDB.zoneEventsByRegion = {} end
+    if type(AITodoDB.zoneEventsByRegion[region]) ~= "table" then
+        AITodoDB.zoneEventsByRegion[region] = { mapID = 0, zone = "", total = 0, collected = 0, missing = {} }
     end
 
     if type(AITodoDB.pendingImportByRegion) ~= "table" then AITodoDB.pendingImportByRegion = {} end
@@ -355,13 +380,31 @@ local TRACKED_EVENTS = {
 
 local CHAR_EVENTS = {
     PLAYER_LEVEL_UP = true,
-    ZONE_CHANGED_NEW_AREA = true,
     SKILL_LINES_CHANGED = true,
+}
+
+local ZONE_EVENTS = {
+    ZONE_CHANGED_NEW_AREA = true,
+    ZONE_CHANGED = true,
+    ZONE_CHANGED_INDOORS = true,
 }
 
 for _, ev in ipairs(TRACKED_EVENTS) do eventFrame:RegisterEvent(ev) end
 for ev in pairs(CHAR_EVENTS) do eventFrame:RegisterEvent(ev) end
+for ev in pairs(ZONE_EVENTS) do eventFrame:RegisterEvent(ev) end
 eventFrame:RegisterEvent("QUEST_ACCEPTED")
+
+local pendingZoneRefresh = false
+local function ScheduleZoneRefresh()
+    if pendingZoneRefresh then return end
+    pendingZoneRefresh = true
+    C_Timer.After(0.3, function()
+        pendingZoneRefresh = false
+        ns.UpdateCurrentCharacter()
+        ns.RefreshATTZoneDrops()
+        if ns.RefreshUI then ns.RefreshUI() end
+    end)
+end
 
 local function ProcessPendingImports()
     local region = ns.GetCurrentRegion()
@@ -421,6 +464,8 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         ns.UpdateCurrentCharacter()
         ns.RefreshATTZoneDrops()
         if ns.RefreshUI then ns.RefreshUI() end
+    elseif ZONE_EVENTS[event] then
+        ScheduleZoneRefresh()
     else
         ScheduleRefresh()
     end
@@ -435,6 +480,8 @@ SlashCmdList["AITODO"] = function(msg)
         if ns.ShowModal then ns.ShowModal("IMPORT") end
     elseif cmd == "export" then
         if ns.ShowModal then ns.ShowModal("EXPORT") end
+    elseif cmd == "config" or cmd == "options" or cmd == "settings" then
+        if ns.ToggleSettings then ns.ToggleSettings() end
     elseif cmd == "clear" then
         ns.ClearTasks()
         print(ns.L.MSG_CLEARED)

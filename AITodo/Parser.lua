@@ -111,6 +111,22 @@ function ns.ParseTasks(rawText)
                     title = ns.Trim(title:gsub("%[[nN][pP][cC]:[^%]]+%]", "", 1))
                 end
 
+                local npcObj = nil
+                local npcObjTag = title:match("%[[nN][pP][cC][oO]:([^%]]+)%]")
+                if npcObjTag then
+                    npcObj = ns.Trim(npcObjTag)
+                    if npcObj == "" then npcObj = nil end
+                    title = ns.Trim(title:gsub("%[[nN][pP][cC][oO]:[^%]]+%]", "", 1))
+                end
+
+                local npcTurnIn = nil
+                local npcTurnInTag = title:match("%[[nN][pP][cC][tT]:([^%]]+)%]")
+                if npcTurnInTag then
+                    npcTurnIn = ns.Trim(npcTurnInTag)
+                    if npcTurnIn == "" then npcTurnIn = nil end
+                    title = ns.Trim(title:gsub("%[[nN][pP][cC][tT]:[^%]]+%]", "", 1))
+                end
+
                 if title ~= "" then
                     local task = {
                         type = taskType,
@@ -121,6 +137,8 @@ function ns.ParseTasks(rawText)
                         reqRep = reqRep,
                         preq = preq,
                         npc = npc,
+                        npcObj = npcObj,
+                        npcTurnIn = npcTurnIn,
                         manualDone = preChecked,
                         autoDone = false,
                     }
@@ -197,8 +215,10 @@ function ns.ExportTasks()
                 preqTag = string.format("[PREQ:%s] ", table.concat(strIds, ","))
             end
             local npcTag = task.npc and string.format("[NPC:%s] ", task.npc) or ""
+            local npcObjTag = task.npcObj and string.format("[NPCO:%s] ", task.npcObj) or ""
+            local npcTurnInTag = task.npcTurnIn and string.format("[NPCT:%s] ", task.npcTurnIn) or ""
             local notePart = task.note and (" | " .. task.note) or ""
-            table.insert(lines, string.format("- %s %s%s%s%s%s%s%s", mark, tag, wpTag, reqRepTag, preqTag, npcTag, task.title, notePart))
+            table.insert(lines, string.format("- %s %s%s%s%s%s%s%s%s%s", mark, tag, wpTag, reqRepTag, preqTag, npcTag, npcObjTag, npcTurnInTag, task.title, notePart))
         end
     end
 
@@ -209,13 +229,19 @@ function ns.ExportTasks()
             local limit = math.min(#(attData.missing or {}), 15)
             for i = 1, limit do
                 local m = attData.missing[i]
-                table.insert(lines, string.format("- [ ] [TM:%d] %s", m.itemID, m.name))
+                if m.questID then
+                    table.insert(lines, string.format("- [ ] [Q:%d] %s", m.questID, m.name))
+                else
+                    table.insert(lines, string.format("- [ ] [TM:%d] %s", m.itemID, m.name))
+                end
             end
         end
     end
 
     AppendATTExport(ns.GetZoneDrops(), ns.L.ZONE_DROPS_EXPORT)
     AppendATTExport(ns.GetZoneVendors(), ns.L.ZONE_VENDORS_EXPORT)
+    AppendATTExport(ns.GetZoneRares(), ns.L.ZONE_RARES_EXPORT)
+    AppendATTExport(ns.GetZoneEvents(), ns.L.ZONE_EVENTS_EXPORT)
 
     return table.concat(lines, "\n")
 end

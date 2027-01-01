@@ -34,9 +34,10 @@ def build_full_prompt(
         "- [REP:FactionID] Fraktion / Ruf-Ziel | Hinweis",
         "- Manuelle Aufgabe | Hinweis",
         "Strukturiere die Liste mit '# Hauptgruppe / Fraktionsname' als Obermenü und '## Untergruppe' (z. B. '## Vorquests', '## Dailies: ...') darunter. Gib bei Quests möglichst IMMER [WP:MapID:X:Y] für den Questgeber (Questannahme) an – Ziel und Abgabe übernimmt WoW nach der Annahme automatisch.",
-        "Falls ein bestimmter NPC (Questgeber, Ziel-Mob, Händler, Rare) gesucht werden muss, füge optional [NPC:Exakter Name] vor dem Titel ein (ermöglicht 1-Klick-Anvisieren & Markieren im Addon).",
+        "Falls ein bestimmter, namentlich bekannter NPC (Questgeber, Händler, Rare) gesucht werden muss, füge optional [NPC:Exakter Name] vor dem Titel ein. Bei benannten Quest-Bossen oder speziellen Ziel-NPCs füge optional [NPCO:Boss/NPC-Name] (NICHT für generische Trash-/Kill-Mobs raten!) und bei abweichendem Abgabe-NPC optional [NPCT:Abgabe-NPC] ein. WICHTIG: Nutze nur exakte In-Game-Eigennamen (keine wörtlichen Übersetzungen).",
         "Falls eine Quest/Daily erst ab einer bestimmten Rufstufe verfügbar ist, füge [REQREP:FactionID:Stufe] vor dem Titel ein (1=Hasserfüllt, 2=Feindselig, 3=Unfreundlich, 4=Neutral, 5=Freundlich, 6=Wohlwollend, 7=Respektvoll, 8=Ehrfürchtig) - das Addon blendet sie automatisch aus, bis der Ruf erreicht ist.",
         "Falls eine Fraktion oder Daily eine einmalige Vorquest-Reihe benötigt: füge zuerst eine Untergruppe '## Vorquests (einmalig)' mit allen nötigen [Q:QuestID] Schritten ein und tagge abhängige Dailies mit [PREQ:LetzteVorquestID] (das Addon blendet die Dailies aus, bis die Vorquest erledigt ist).",
+        "WICHTIG: Nimm KEINE normalen Zonen-Drops, Händler-Items oder Rare-Drops als eigene Aufgabenzeilen auf (diese zeigt AITodo unten bereits automatisch live aus AllTheThings an). Nutze alle Aufgaben-Slots für Quests, Questreihen, Erfolge und Berufe.",
         f"Ziel-Tab in AITodo: {target_tab}",
     ]
 
@@ -97,17 +98,14 @@ def build_full_prompt(
     lines.append("")
     zd = parsed_data.get("zoneDrops")
     if zd and zd.get("total", 0) > 0:
-        lines.append(f"=== ATT ZONEN-DROPS ({zd['zone']} / MapID {zd['mapID']}: {zd['collected']}/{zd['total']} gesammelt) ===")
-        for mi in zd.get("missing", [])[:20]:
-            lines.append(f"- [TM:{mi['itemID']}] {mi['name']}")
-        lines.append("")
-
+        lines.append(f"=== ATT KONTEXT (bereits live im Addon sichtbar, NICHT als Aufgaben ausgeben) ===")
+        lines.append(f"- Zonen-Drops ({zd['zone']}): {zd['collected']}/{zd['total']} gesammelt")
     zv = parsed_data.get("zoneVendors")
     if zv and zv.get("total", 0) > 0:
-        lines.append(f"=== ATT HÄNDLER ({zv['zone']} / MapID {zv['mapID']}: {zv['collected']}/{zv['total']} gesammelt) ===")
-        for mi in zv.get("missing", [])[:20]:
-            lines.append(f"- [TM:{mi['itemID']}] {mi['name']}")
-        lines.append("")
+        if not (zd and zd.get("total", 0) > 0):
+            lines.append("=== ATT KONTEXT (bereits live im Addon sichtbar, NICHT als Aufgaben ausgeben) ===")
+        lines.append(f"- Händler ({zv['zone']}): {zv['collected']}/{zv['total']} gesammelt")
+    lines.append("")
 
     lines.extend(["=== ANFRAGE ===", user_request])
     return "\n".join(lines)
