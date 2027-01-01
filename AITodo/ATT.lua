@@ -220,6 +220,54 @@ function ns.RefreshATTZoneDrops()
     AITodoDB.zoneEventsByRegion[r] = ScanATTActiveEvents(mapGroups, mapID, zoneName)
 end
 
+local questPrereqCache = {}
+
+function ns.GetATTQuestPrereqs(questID)
+    local qid = tonumber(questID)
+    if not qid then return nil end
+    if questPrereqCache[qid] ~= nil then
+        return questPrereqCache[qid] or nil
+    end
+    if not AllTheThings or not AllTheThings.SearchForField then
+        return nil
+    end
+
+    local ok, results = pcall(AllTheThings.SearchForField, "questID", qid)
+    if not ok or type(results) ~= "table" or #results == 0 then
+        return nil
+    end
+
+    local seen = {}
+    local prereqs = {}
+    local function AddPrereq(id)
+        local pid = tonumber(id)
+        if pid and pid > 0 and pid ~= qid and not seen[pid] then
+            seen[pid] = true
+            table.insert(prereqs, pid)
+        end
+    end
+
+    for _, entry in ipairs(results) do
+        if type(entry) == "table" then
+            if entry.sourceQuest then
+                AddPrereq(entry.sourceQuest)
+            end
+            if type(entry.sourceQuests) == "table" then
+                for _, sq in ipairs(entry.sourceQuests) do
+                    AddPrereq(sq)
+                end
+            end
+        end
+    end
+
+    if #prereqs > 0 then
+        questPrereqCache[qid] = prereqs
+        return prereqs
+    end
+    questPrereqCache[qid] = false
+    return nil
+end
+
 function ns.CheckATTVersion()
     if C_AddOns and C_AddOns.GetAddOnMetadata then
         local testedVer = C_AddOns.GetAddOnMetadata("AITodo", "X-Tested-ATT-Version")

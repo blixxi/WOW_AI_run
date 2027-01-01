@@ -309,6 +309,15 @@ local function AcquireRow(index)
             end
         end
 
+        local missingPreqs = ns.GetMissingQuestPrereqs and ns.GetMissingQuestPrereqs(self.task) or nil
+        if missingPreqs then
+            for _, pqid in ipairs(missingPreqs) do
+                local pqTitle = C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(pqid)
+                local pqLabel = pqTitle and string.format("%s (#%d)", pqTitle, pqid) or ("Quest #" .. tostring(pqid))
+                GameTooltip:AddLine(string.format(ns.L.PREQ_MISSING_FMT, pqLabel), 0.97, 0.44, 0.44, true)
+            end
+        end
+
         local controlsTip = (self.task.wp or self.task.type == "Q") and ns.L.TOOLTIP_CONTROLS_WP or ns.L.TOOLTIP_CONTROLS
         GameTooltip:AddLine(controlsTip, 0.45, 0.48, 0.54)
         GameTooltip:Show()
@@ -481,7 +490,7 @@ function ns.RefreshUI()
         else
             if l1Collapsed or l2Collapsed then
                 shouldShow = false
-            elseif ns.IsTaskUnlocked and not ns.IsTaskUnlocked(task) then
+            elseif ns.IsTaskRepUnlocked and not ns.IsTaskRepUnlocked(task) then
                 shouldShow = false
             elseif settings.hideCompleted and isDone then
                 shouldShow = false
@@ -489,6 +498,7 @@ function ns.RefreshUI()
         end
 
         if shouldShow then
+            local isLockedPreq = (task.type ~= "HEADER") and (ns.GetMissingQuestPrereqs and ns.GetMissingQuestPrereqs(task) ~= nil)
             visibleIndex = visibleIndex + 1
             local row = AcquireRow(visibleIndex)
             row.taskIndex = i
@@ -543,8 +553,8 @@ function ns.RefreshUI()
 
                 local rightPad = -6
                 local activeNpc, isObjective = ResolveTaskNPCState(task)
-                local macroText = activeNpc and BuildTargetMacro(activeNpc) or nil
-                if activeNpc and macroText then
+                local macroText = (not isLockedPreq and activeNpc) and BuildTargetMacro(activeNpc) or nil
+                if not isLockedPreq and activeNpc and macroText then
                     row.targetBtn.npcName = activeNpc
                     row.targetBtn.icon:SetTexture(
                         isObjective
@@ -566,9 +576,13 @@ function ns.RefreshUI()
                 if task.type ~= "MANUAL" then
                     local c = TYPE_COLORS[task.type] or TYPE_COLORS.MANUAL
                     row.badge:SetText(task.type)
-                    row.badge:SetTextColor(c[1], c[2], c[3], isDone and 0.45 or 0.95)
+                    if isLockedPreq then
+                        row.badge:SetTextColor(0.40, 0.42, 0.46, 0.70)
+                    else
+                        row.badge:SetTextColor(c[1], c[2], c[3], isDone and 0.45 or 0.95)
+                    end
                     row.badge:SetWidth((task.type == "Q") and 14 or 22)
-                    local lastIcon = ApplyQuestPhaseIcons(row, task, isDone)
+                    local lastIcon = ApplyQuestPhaseIcons(row, task, isDone or isLockedPreq)
                     row.text:ClearAllPoints()
                     row.text:SetPoint("LEFT", lastIcon or row.badge, "RIGHT", 4, 0)
                     row.text:SetPoint("RIGHT", row, "RIGHT", rightPad, 0)
@@ -596,7 +610,7 @@ function ns.RefreshUI()
                 end
 
                 row.text:SetText(displayTitle)
-                if isDone then
+                if isDone or isLockedPreq then
                     row.text:SetTextColor(0.45, 0.48, 0.54)
                 else
                     row.text:SetTextColor(0.92, 0.94, 0.96)
@@ -802,7 +816,10 @@ function ns.InitUI()
     settingsBtn.gear = settingsBtn:CreateTexture(nil, "OVERLAY")
     settingsBtn.gear:SetSize(13, 13)
     settingsBtn.gear:SetPoint("CENTER", 0, 0)
-    settingsBtn.gear:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+    settingsBtn.gear:SetTexture("Interface\\WorldMap\\Gear_64")
+    settingsBtn.gear:SetTexCoord(0, 0.5, 0, 0.5)
+    settingsBtn.gear:SetDesaturated(true)
+    settingsBtn.gear:SetVertexColor(0.85, 0.88, 0.93)
 
     exportBtn = ns.CreateCleanButton(headerFrame, ns.L.BTN_EXPORT, 30, 18, function() return ns.L.BTN_EXPORT_TIP end, function()
         ns.ShowModal("EXPORT")
