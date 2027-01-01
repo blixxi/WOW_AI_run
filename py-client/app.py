@@ -3,16 +3,13 @@ from __future__ import annotations
 
 import ctypes
 import json
-import re
 import sys
 import threading
 import traceback
-import webbrowser
 from pathlib import Path
 from typing import Any
 
 import clr
-import requests
 import webview
 
 WEBVIEW_LIB = Path(webview.__file__).parent / "lib"
@@ -49,7 +46,7 @@ from lua_io import (  # noqa: E402
     sync_addon,
     write_pending_import_to_lua,
 )
-from prompt_builder import build_full_prompt  # noqa: E402
+from prompt_builder import build_full_prompt, load_rules_text  # noqa: E402
 
 if getattr(sys, "frozen", False):
     BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
@@ -57,11 +54,13 @@ if getattr(sys, "frozen", False):
     REPO_ROOT = EXE_DIR if (EXE_DIR / "AITodo").exists() else EXE_DIR.parent
     UI_PATH = BUNDLE_DIR / "ui" / "index.html"
     ICON_PATH = BUNDLE_DIR / "icon.ico"
+    RULES_PATH = BUNDLE_DIR / "AITODO_RULES.md"
 else:
     BASE_DIR = Path(__file__).resolve().parent
     REPO_ROOT = BASE_DIR.parent
     UI_PATH = BASE_DIR / "ui" / "index.html"
     ICON_PATH = BASE_DIR / "icon.ico"
+    RULES_PATH = BASE_DIR / "AITODO_RULES.md"
 
 WEBVIEW_PROFILE = CONFIG_DIR / "webview_profile"
 
@@ -132,16 +131,18 @@ class CompanionBackend:
             "data": data,
         }
 
-    def save_api_settings(self, api_key: str, model: str) -> bool:
-        self.config["ApiKey"] = api_key.strip()
-        self.config["Model"] = model
-        save_config(self.config)
-        return True
-
     def save_prompt_language(self, prompt_lang: str) -> bool:
         self.config["PromptLanguage"] = prompt_lang if prompt_lang in ("deDE", "enUS") else "deDE"
         save_config(self.config)
         return True
+
+    def save_gem_mode(self, gem_mode: bool) -> bool:
+        self.config["GemMode"] = bool(gem_mode)
+        save_config(self.config)
+        return True
+
+    def get_rules_text(self, prompt_lang: str = "deDE") -> str:
+        return load_rules_text(RULES_PATH, prompt_lang)
 
     def switch_agent_url(self, url: str) -> bool:
         self.config["AgentProvider"] = url
@@ -216,22 +217,6 @@ class CompanionBackend:
         self.run_on_ui(_resize)
         return True
 
-    def open_api_key_page(self) -> bool:
-        webbrowser.open("https://aistudio.google.com/apikey")
-        return True
-
-    def sync_addon_files(self, wow_path: str) -> dict[str, Any]:
-        try:
-            dest = sync_addon(REPO_ROOT, wow_path)
-            att_status = check_att_version(REPO_ROOT, wow_path)
-            return {
-                "ok": True,
-                "message": f"AITodo nach {dest} synchronisiert! Im Spiel /reload ausführen.",
-                "attStatus": att_status,
-            }
-        except Exception as exc:
-            return {"ok": False, "message": f"Sync-Fehler: {exc}"}
-
     def build_prompt(
         self,
         selected_char_keys: list[str],
@@ -240,6 +225,7 @@ class CompanionBackend:
         faction_focus: str,
         rep_standing: str,
         prompt_lang: str = "deDE",
+        include_rules: bool = True,
     ) -> str:
         selected = [c for c in self.parsed_data.get("chars", []) if c["key"] in selected_char_keys]
         return build_full_prompt(
@@ -250,7 +236,16 @@ class CompanionBackend:
             faction_focus,
             rep_standing,
             prompt_lang,
+            include_rules=include_rules,
+            rules_path=RULES_PATH,
         )
+
+    def _webview_has_rules(self) -> bool:
+        js = "Boolean(document.body && document.body.innerText && document.body.innerText.includes('[AITODO_RULES]'));"
+        holder: dict[str, Any] = {"done": threading.Event(), "has": False}
+        self.eval_right_js(js, lambda val: (holder.__setitem__("has", bool(val)), holder["done"].set()))
+        holder["done"].wait(timeout=3)
+        return holder["has"]
 
     def send_prompt_to_webview(
         self,
@@ -260,8 +255,22 @@ class CompanionBackend:
         faction_focus: str,
         rep_standing: str,
         prompt_lang: str = "deDE",
+        gem_mode: bool = False,
     ) -> dict[str, Any]:
-        prompt = self.build_prompt(selected_char_keys, user_request, target_tab, faction_focus, rep_standing, prompt_lang)
+        if gem_mode:
+            include_rules = False
+        else:
+            include_rules = not self._webview_has_rules()
+
+        prompt = self.build_prompt(
+            selected_char_keys,
+            user_request,
+            target_tab,
+            faction_focus,
+            rep_standing,
+            prompt_lang,
+            include_rules=include_rules,
+        )
         js_prompt = json.dumps(prompt)
         js = f"""
         (function() {{
@@ -293,9 +302,10 @@ class CompanionBackend:
         holder: dict[str, Any] = {"done": threading.Event(), "injected": False}
         self.eval_right_js(js, lambda val: (holder.__setitem__("injected", bool(val)), holder["done"].set()))
         holder["done"].wait(timeout=5)
+        kind_label = "Prompt (+ Regeln)" if include_rules else "Kompakt-Prompt"
         if holder["injected"]:
-            return {"ok": True, "injected": True, "prompt": prompt, "message": "Prompt direkt in den WebView-Chat eingefügt!"}
-        return {"ok": True, "injected": False, "prompt": prompt, "message": "Prompt in Zwischenablage kopiert (Strg+V im rechten Chat)."}
+            return {"ok": True, "injected": True, "prompt": prompt, "message": f"{kind_label} direkt in den WebView-Chat eingefügt!"}
+        return {"ok": True, "injected": False, "prompt": prompt, "message": f"{kind_label} in Zwischenablage kopiert (Strg+V im rechten Chat)."}
 
     def pull_codeblock_from_webview(self) -> dict[str, Any]:
         js = """
@@ -318,43 +328,17 @@ class CompanionBackend:
             return {"ok": True, "text": clean, "message": "Letzten Codeblock aus dem Agenten-WebView übernommen!"}
         return {"ok": False, "message": "Kein passender Codeblock im WebView gefunden."}
 
-    def ask_gemini(
-        self,
-        api_key: str,
-        model: str,
-        selected_char_keys: list[str],
-        user_request: str,
-        target_tab: str,
-        faction_focus: str,
-        rep_standing: str,
-        prompt_lang: str = "deDE",
-    ) -> dict[str, Any]:
-        key = api_key.strip()
-        if not key:
-            return {"ok": False, "message": "Bitte zuerst einen Gemini API-Key eintragen."}
-
-        self.config["ApiKey"] = key
-        self.config["Model"] = model
-        save_config(self.config)
-
-        prompt = self.build_prompt(selected_char_keys, user_request, target_tab, faction_focus, rep_standing, prompt_lang)
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    def sync_addon_files(self, wow_path: str) -> dict[str, Any]:
         try:
-            resp = requests.post(
-                url,
-                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                json={"contents": [{"parts": [{"text": prompt}]}]},
-                timeout=90,
-            )
-            if not resp.ok:
-                return {"ok": False, "message": f"Gemini API Fehler ({resp.status_code}): {resp.text[:300]}"}
-            data = resp.json()
-            text = data["candidates"][0]["content"]["parts"][0]["text"]
-            clean = re.sub(r"^```[a-zA-Z]*\r?\n", "", text)
-            clean = re.sub(r"\r?\n```$", "", clean).strip()
-            return {"ok": True, "text": clean}
+            dest = sync_addon(REPO_ROOT, wow_path)
+            att_status = check_att_version(REPO_ROOT, wow_path)
+            return {
+                "ok": True,
+                "message": f"AITodo nach {dest} synchronisiert! Im Spiel /reload ausführen.",
+                "attStatus": att_status,
+            }
         except Exception as exc:
-            return {"ok": False, "message": f"Fehler bei Gemini-Anfrage: {exc}"}
+            return {"ok": False, "message": f"Sync-Fehler: {exc}"}
 
     def write_lua(
         self,

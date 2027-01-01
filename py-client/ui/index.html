@@ -163,7 +163,7 @@
           <option value="https://chatgpt.com/">ChatGPT</option>
           <option value="https://claude.ai/">Claude</option>
         </select>
-        <button id="btnToggleApi" class="btn btn-chip" title="Optionalen API-Key Modus ein-/ausblenden">API-Modus</button>
+        <button id="btnToggleRules" class="btn btn-chip" title="AITODO_RULES.md anzeigen / kopieren">Regeln</button>
         <button id="btnSync" class="btn btn-primary" title="AITodo-Ordner nach WoW AddOns kopieren">Sync</button>
       </div>
     </div>
@@ -187,24 +187,13 @@
     </div>
   </div>
 
-  <!-- Optional API Section (hidden by default) -->
-  <div id="apiCard" class="card hidden">
+  <!-- Rules Viewer Card (hidden by default) -->
+  <div id="rulesCard" class="card hidden">
     <div class="between" style="margin-bottom:6px;">
-      <div class="card-title">Gemini API (Optional)</div>
-      <button id="btnApiKey" class="btn btn-chip">API-Key holen</button>
+      <div class="card-title">AITodo KI-Regeln (AITODO_RULES.md)</div>
+      <button id="btnCopyRules" class="btn btn-primary">Regeln kopieren</button>
     </div>
-    <div class="row" style="margin-bottom:6px;">
-      <input id="pwdApiKey" class="grow" type="password" placeholder="API-Key (lokal in %APPDATA%)" />
-      <select id="cmbModel" style="width:145px;">
-        <option value="gemini-flash-latest">gemini-flash-latest</option>
-        <option value="gemini-pro-latest">gemini-pro-latest</option>
-        <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-        <option value="gemini-2.5-pro">gemini-2.5-pro</option>
-      </select>
-    </div>
-    <div class="row" style="justify-content:flex-end;">
-      <button id="btnAskGemini" class="btn btn-primary">* Über API generieren</button>
-    </div>
+    <textarea id="txtRules" rows="7" readonly style="width:100%;font-family:Consolas,monospace;font-size:11px;resize:vertical;"></textarea>
   </div>
 
   <!-- Run Characters & Status -->
@@ -264,9 +253,13 @@
 
     <textarea id="txtPrompt" rows="3" style="width:100%;resize:vertical;">Gib mir die nächsten 10 sinnvollen Aufgaben für meinen Fresh-Account ATT-Run.</textarea>
 
-    <div class="between" style="margin-top:8px;">
-      <button id="btnCopyPrompt" class="btn">Prompt kopieren</button>
+    <div class="between wrap" style="margin-top:6px;gap:6px;">
+      <label class="row" style="gap:5px;cursor:pointer;font-size:11px;color:var(--muted);" title="Aktivieren, wenn du AITODO_RULES.md bereits in einem Gemini Gem, ChatGPT Custom GPT oder Claude Project hinterlegt hast">
+        <input id="chkGemMode" type="checkbox" style="accent-color:var(--accent);" />
+        <span>Regeln im Gem/Projekt</span>
+      </label>
       <div class="row">
+        <button id="btnCopyPrompt" class="btn">Prompt kopieren</button>
         <button id="btnSendWebView" class="btn btn-primary">Prompt &rarr; WebView</button>
         <button id="btnPullWebView" class="btn" title="Letzten Codeblock aus dem WebView holen">&larr; Antwort holen</button>
       </div>
@@ -451,11 +444,10 @@
       const init = await api.get_initial_state();
       factionsByExpansion = init.factionsByExpansion || {};
       el("txtWowPath").value = init.config.WowRetailPath || "";
-      el("pwdApiKey").value = init.config.ApiKey || "";
-      el("cmbModel").value = init.config.Model || "gemini-flash-latest";
       el("cmbRegion").value = init.config.SelectedRegion || "US";
       el("cmbAgent").value = init.config.AgentProvider || "https://gemini.google.com/app";
       el("cmbPromptLang").value = init.config.PromptLanguage || "deDE";
+      el("chkGemMode").checked = !!init.config.GemMode;
       if (init.hasLocalAddon === false) {
         el("btnSync").classList.add("hidden");
       }
@@ -466,23 +458,40 @@
       renderData(init.data);
     });
 
-    el("pwdApiKey").addEventListener("change", () => {
-      api.save_api_settings(el("pwdApiKey").value, el("cmbModel").value);
+    async function refreshRulesView() {
+      const txt = await api.get_rules_text(el("cmbPromptLang").value);
+      el("txtRules").value = txt;
+    }
+
+    el("cmbPromptLang").addEventListener("change", async () => {
+      await api.save_prompt_language(el("cmbPromptLang").value);
+      if (!el("rulesCard").classList.contains("hidden")) {
+        await refreshRulesView();
+      }
     });
-    el("cmbModel").addEventListener("change", () => {
-      api.save_api_settings(el("pwdApiKey").value, el("cmbModel").value);
-    });
-    el("cmbPromptLang").addEventListener("change", () => {
-      api.save_prompt_language(el("cmbPromptLang").value);
+
+    el("chkGemMode").addEventListener("change", () => {
+      api.save_gem_mode(el("chkGemMode").checked);
     });
 
     el("cmbAgent").addEventListener("change", () => {
       api.switch_agent_url(el("cmbAgent").value);
     });
 
-    el("btnToggleApi").addEventListener("click", () => {
-      el("apiCard").classList.toggle("hidden");
+    el("btnToggleRules").addEventListener("click", async () => {
+      const card = el("rulesCard");
+      const willShow = card.classList.contains("hidden");
+      if (willShow) {
+        await refreshRulesView();
+      }
+      card.classList.toggle("hidden");
       scheduleFitHeight();
+    });
+
+    el("btnCopyRules").addEventListener("click", async () => {
+      await refreshRulesView();
+      await navigator.clipboard.writeText(el("txtRules").value);
+      setStatus("AITODO_RULES.md in Zwischenablage kopiert!");
     });
 
     el("btnBrowse").addEventListener("click", async () => {
@@ -500,7 +509,6 @@
     el("btnReload").addEventListener("click", reloadAll);
     el("cmbExpansion").addEventListener("change", refreshFactions);
     el("cmbTargetTab").addEventListener("change", updateDailyBar);
-    el("btnApiKey").addEventListener("click", () => api.open_api_key_page());
 
     el("btnSync").addEventListener("click", async () => {
       const res = await api.sync_addon_files(el("txtWowPath").value);
@@ -538,7 +546,8 @@
         el("cmbTargetTab").value,
         el("cmbFaction").value,
         el("cmbStanding").value,
-        el("cmbPromptLang").value
+        el("cmbPromptLang").value,
+        !el("chkGemMode").checked
       );
       await navigator.clipboard.writeText(prompt);
       setStatus("Prompt in Zwischenablage kopiert!");
@@ -551,7 +560,8 @@
         el("cmbTargetTab").value,
         el("cmbFaction").value,
         el("cmbStanding").value,
-        el("cmbPromptLang").value
+        el("cmbPromptLang").value,
+        el("chkGemMode").checked
       );
       if (res.prompt) {
         try { await navigator.clipboard.writeText(res.prompt); } catch {}
@@ -565,31 +575,6 @@
         el("txtResult").value = res.text;
       }
       setStatus(res.message, !res.ok);
-    });
-
-    el("btnAskGemini").addEventListener("click", async () => {
-      const btn = el("btnAskGemini");
-      btn.disabled = true;
-      btn.textContent = "⏳ Läuft...";
-      setStatus(`Sende Anfrage an ${el("cmbModel").value} ...`);
-      const res = await api.ask_gemini(
-        el("pwdApiKey").value,
-        el("cmbModel").value,
-        getSelectedCharKeys(),
-        el("txtPrompt").value,
-        el("cmbTargetTab").value,
-        el("cmbFaction").value,
-        el("cmbStanding").value,
-        el("cmbPromptLang").value
-      );
-      btn.disabled = false;
-      btn.textContent = "* Über API generieren";
-      if (res.ok) {
-        el("txtResult").value = res.text;
-        setStatus("Neue Aufgabenliste über API erhalten!");
-      } else {
-        setStatus(res.message, true);
-      }
     });
 
     el("btnCopyResult").addEventListener("click", async () => {
