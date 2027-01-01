@@ -30,9 +30,9 @@ A lightweight, modern **World of Warcraft (Retail)** addon + standalone Windows 
   - Bag/Bank Items (`[I:ItemID]`)
   - Manual tasks without an ID (click to toggle)
 - **TomTom & Waypoint Navigation (`Nav` / Left-Click)**: Left-click any quest or task with coordinates to set a TomTom arrow (with Blizzard Map-Pin fallback), and `Shift+Left-click` to toggle completion manually. Supports `[WP:MapID:X:Y]` / `@MapID,X,Y`, `IsOnQuest` + `GetQuestsOnMap` live quest POIs, and `Auto-Nav`.
-- **ATT Integration (Zone Drops & Vendors)**: Reads missing Zone Drops (`ZONE_DROPS`) and Vendors (`VENDORS`) for your current zone directly from **AllTheThings**, displays collapsible standing rows, and includes missing items in AI exports.
+- **Clean Dark UI & Settings Window**: Compact, draggable, collapsible tracker with mousewheel scrolling, quest phase icons (`!`, swords, loot bag, `?`), ATT prerequisite graying, and a dedicated **Settings** window (gear button / `/todo config`) for position lock, completed-task filter, `Auto-Nav`, ATT Subzone/Whole Zone scope, and language.
+- **ATT Integration (Zone Drops, Vendors, Rares & Seasonal Events)**: Reads missing collectibles (and active-only seasonal event items/quests) directly from **AllTheThings** for your current subzone or whole parent zone.
 - **US / EU Region Separation**: Automatically separates characters, tasks, and ATT zone data by region (`GetCurrentRegionName()`), even if Battle.net shares a `WTF\Account` folder across regions.
-- **Clean Dark UI**: Compact, draggable, collapsible, with completed-task filter (`Open`), position lock (`L`/`U`), and smooth mousewheel scrolling.
 - **AI Status Export (`Exp`)**: Copy your current progress back to your AI in one click.
 
 ## Installation
@@ -55,7 +55,7 @@ Copy the `AITodo` folder into your WoW Retail AddOns directory:
 
 ## Desktop Companion (`AITodoCompanion.exe` / `py-client`)
 Download **[AITodoCompanion.exe](https://github.com/blixxi/WOW_AI_run/releases/latest/download/AITodoCompanion.exe)** from the [latest GitHub Release](https://github.com/blixxi/WOW_AI_run/releases/latest) (or run `py-client\run.bat` from source) for a unified Windows WebView2 Companion:
-- **Embedded AI Web Chat + Optional Gemini API:** Chat directly with **Gemini**, **ChatGPT**, or **Claude** side-by-side with your WoW data (1-click **Prompt -> WebView** and **<- Pull Response**), or optionally use your own Gemini API key (`%APPDATA%\AITodoCompanion\config.json`).
+- **Embedded AI Web Chat & Auto-Compact Prompts:** Chat directly with **Gemini**, **ChatGPT**, or **Claude** side-by-side with your WoW data (`Prompt -> WebView` / `<- Pull Response`). Rules live in `AITODO_RULES.md` (viewable/copyable via **`Regeln`**) and are sent automatically only on the first turn of a new chat (or skipped via **`Regeln im Gem/Projekt`**).
 - **Account, Region & Tab Support:** Pick your `_retail_` folder, `WTF\Account`, Region (`US` / `EU` / `All`), and target tab (`RUN` / `DAILY` / `WEEKLY`) with cascading Expansion/Faction focus and `DE` / `EN` WoW name language selection.
 - **Run Characters (`AITodoDB.chars`):** Check/uncheck which characters belong to your Run so AH alts stay excluded.
 - **In-Game Handoff:** Copy the generated list to clipboard (`/todo import`) or write directly to `AITodo.lua` while logged out.

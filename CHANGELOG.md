@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.3.0
+### In-Game Addon
+- **Settings Window (`/todo config` & Gear Button)**: Moved `Lock Position`, `Hide Completed`, `Auto-Nav`, ATT scope/sections, language switcher, and reset/clear actions into a clean settings dialog (`Settings.lua`)
+- **Quest Phase Icons**: Live quest status icons next to `Q` (`!` available, swords for kills, loot bag for collections, swords + bag for mob drops, `?` ready for turn-in)
+- **ATT Subzone vs. Whole Zone & New Sections**: Toggle between **Current Subzone** and **Whole Zone** in Settings, debounced subzone refresh, plus **Rares** and active-only **Seasonal Events** (items & quests)
+- **ATT Prerequisite Graying**: Reads `sourceQuest`/`sourceQuests` live from AllTheThings and grays out locked follow-up quests with a tooltip warning
+- **1-Click NPC Target & Raid-Mark Button**: `[NPC:Name]` / `[NPCO:Boss]` / `[NPCT:TurnIn]` secure macro button marking friendly NPCs with **Star** and hostile targets with **Cross**
+- **Database Versioning**: Added `AITodoDB.dbVersion` migration foundation in `EnsureDB()`
+
+### Companion App (`AITodoCompanion.exe`)
+- **Externalized AI Rules (`AITODO_RULES.md`) & Auto-Compact Prompts**: Added **`Regeln`** viewer/copy button, **`Regeln im Gem/Projekt`** checkbox, and automatic WebView chat detection to send compact follow-up prompts
+- **Streamlined UI**: Removed legacy Gemini API mode and excluded ATT zone drops/vendors/rares from AI task generation
+
 ## v0.2.0
 ### In-Game Addon
 - **Run | Daily | Weekly Tabs**: Separate per-region `Run` checklist and per-character `Daily` / `Weekly` checklists with automatic server reset detection and live countdown timer
